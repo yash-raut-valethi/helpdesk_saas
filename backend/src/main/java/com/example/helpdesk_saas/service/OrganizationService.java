@@ -1,7 +1,10 @@
 package com.example.helpdesk_saas.service;
 
+import com.example.helpdesk_saas.dto.AdminCriticalActionFinalResponseDTO;
+import com.example.helpdesk_saas.dto.AdminCriticalActionResponseDTO;
 import com.example.helpdesk_saas.dto.DeletedOrganizationResponseDTO;
 import com.example.helpdesk_saas.dto.OrganizationResponseDTO;
+import com.example.helpdesk_saas.enums.AdminActionType;
 import com.example.helpdesk_saas.enums.OrganizationRole;
 import com.example.helpdesk_saas.exception.*;
 import com.example.helpdesk_saas.models.Organization;
@@ -113,8 +116,8 @@ public class OrganizationService {
 
 
 
-@Transactional
-public String verifyAdminTransferRequest(String currentUserEmail, String organizationSlug) {
+@Transactionalgit
+public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, String organizationSlug, AdminActionType actionType) {
     User currentUser = getCurrentUserFromSession();
     if (!currentUser.getEmail().equals(currentUserEmail)) {
         throw new InvalidCredentialsException("User is not authorized to perform this action");
@@ -125,15 +128,35 @@ public String verifyAdminTransferRequest(String currentUserEmail, String organiz
     String subject = "OTP to verify Admin Action";
     String body = "Hello " + organization.getName()+ " Admin ! ,\n\n";
     sendEmailOtpForVerification(currentUser.getEmail(), subject, body);
-
-    return "Please check the OTP sent to the registered email ID" ;
+    AdminCriticalActionResponseDTO responseDTO = new AdminCriticalActionResponseDTO();
+    responseDTO.setMessage("Please check the OTP sent to the registered email ID");
+    responseDTO.setFirstAdminToken(generateInitialAdminToken(currentUserEmail, organizationSlug, actionType));
+    return responseDTO ;
 
     }
 
 
 
+    public String generateInitialAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
 
-@Transactional
+    }
+
+
+    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String currentUserEmail, String otp) {
+        User currentUser = getCurrentUserFromSession();
+        if (!currentUser.getEmail().equals(currentUserEmail)) {
+            throw new InvalidCredentialsException("User is not authorized to perform this action");
+        }
+
+    }
+
+    public String generateFinalAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType) {
+
+
+    }
+
+
+    @Transactional
 public List<OrganizationResponseDTO> getOrganizations(){
     User currentUser = getCurrentUserFromSession();
     List<Organization> organizations = organizationRepository.findByMemberships_Member_EmailAndIsDeletedFalseAndMemberships_IsDeletedFalse(currentUser.getEmail());
@@ -177,9 +200,6 @@ public void sendEmailOtpForVerification(String to, String subject, String body) 
 
 }
 
-public void verifyAdminTransferRequestValidate(String currentUserEmail, String otp) {
-
-}
 
 
 
