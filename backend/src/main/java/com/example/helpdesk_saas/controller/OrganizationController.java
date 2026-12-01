@@ -4,16 +4,23 @@ package com.example.helpdesk_saas.controller;
 import com.example.helpdesk_saas.dto.*;
 import com.example.helpdesk_saas.models.OrganizationMembership;
 import com.example.helpdesk_saas.service.OrganizationService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
 
 @RestController
 @RequestMapping("/organization")
 public class OrganizationController {
     private final OrganizationService organizationService;
+    @Value("${jwt.admin-token-expiration-ms}")
+    private long adminTokenExpiration;
 
 
     public OrganizationController(OrganizationService organizationService) {
@@ -26,11 +33,6 @@ public class OrganizationController {
         return ResponseEntity.ok(responseDTO);
     }
 
-    @PatchMapping("/update")
-    public ResponseEntity<OrganizationResponseDTO> editOrganizationDetails(@Valid @RequestBody OrganizationUpdateRequestDTO requestDTO){
-        OrganizationResponseDTO responseDTO = organizationService.editOrganizationDetails(requestDTO.getName(), requestDTO.getSlug(),  requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
-        return ResponseEntity.ok(responseDTO);
-    }
 
     @GetMapping("/fetch/all")
     public ResponseEntity<List<OrganizationResponseDTO>> getAllOrganizations(){
@@ -38,24 +40,73 @@ public class OrganizationController {
         return ResponseEntity.ok(responseDTOs);
     }
 
-    @DeleteMapping("/deActivate-organization")
-    public ResponseEntity<DeletedOrganizationResponseDTO> deActivateOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO){
 
-       DeletedOrganizationResponseDTO responseDTO = organizationService.deActivateOrganization(requestDTO.getSlug());
+    @PostMapping("/verify/action")
+    public ResponseEntity<String> verifyAdminCriticalAction(@Valid @RequestBody AdminCriticalActionRequestDTO requestDTO){
+        AdminCriticalActionResponseDTO response = organizationService.verifyAdmin(requestDTO.getCurrentUserEmail(), requestDTO.getSlug(), requestDTO.getActionType());
+
+
+
+        return ResponseEntity.ok(response.getMessage());
+    }
+
+
+
+    @PostMapping("/verify/action/validate")
+    public ResponseEntity<String> validateOtpForAdminCriticalAction(@Valid AdminCriticalActionValidateRequestDTO requestDTO, HttpServletResponse response){
+        String finalAdminToken = organizationService.validateOTPAndGenerateFinalAdminToken(requestDTO.getCurrentUserEmail(),requestDTO.getOtp());
+
+        ResponseCookie adminCookie = ResponseCookie.from("adminToken", adminToken)
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(Duration.ofMillis(adminTokenExpiration))
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, adminCookie.toString());
+        return ResponseEntity.ok("OTP validated! Please continue with the intended action.");
+    }
+
+    @PatchMapping("/update")
+    public ResponseEntity<OrganizationResponseDTO> editOrganizationDetails(@Valid @RequestBody OrganizationUpdateRequestDTO requestDTO){
+        OrganizationResponseDTO responseDTO = organizationService.editOrganizationDetails(requestDTO.getName(), requestDTO.getSlug(),  requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
         return ResponseEntity.ok(responseDTO);
     }
 
-    @PostMapping("/transfer/admin/request")
-    public ResponseEntity<String> transferAdminRequest( @Valid @RequestBody AdminTransferRequestDTO requestDTO){
-        String response = organizationService.verifyAdminTransferRequest(requestDTO.getCurrentUserEmail(), requestDTO.getSlug());
-        return ResponseEntity.ok(response);
+
+    @DeleteMapping("/deActivate-organization")
+    public ResponseEntity<DeletedOrganizationResponseDTO> deActivateOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO){
+
+        DeletedOrganizationResponseDTO responseDTO = organizationService.deActivateOrganization(requestDTO.getSlug());
+        return ResponseEntity.ok(responseDTO);
     }
 
-    @PostMapping("/transfer/admin/request/validate")
-    public ResponseEntity<Void> transferAdminRequestValidate(@Valid @RequestBody AdminTransferRequestValidateDTO requestDTO){
-        String response = organizationService.verifyAdminTransferRequestValidate(requestDTO.getCurrentUserEmail(), requestDTO.getOtp());
-        return ResponseEntity.ok(response);
-    }
+
+
+
+
+//
+//    @PostMapping("/transfer/admin/request")
+//    public ResponseEntity<String> addNewAdmin( @Valid @RequestBody AdminTransferRequestDTO requestDTO){
+//        String response = organizationService.addNewAdmin(requestDTO.getCurrentUserEmail(), requestDTO.getSlug());
+//        return ResponseEntity.ok(response);
+//    }
+//
+//    @PostMapping("/remove/self/admin")
+//    public ResponseEntity<Void> removeSelfAdminAccess(){
+//        String response = organizationService.removeSelfAdminAccess();
+//    }
+//
+//    @PostMapping("/transfer/admin/request/validate")
+//    public ResponseEntity<Void> transferAdminRequestValidate(@Valid @RequestBody AdminTransferRequestValidateDTO requestDTO){
+//        String response = organizationService.verifyAdminTransferRequestValidate(requestDTO.getCurrentUserEmail(), requestDTO.getOtp());
+//        return ResponseEntity.ok(response);
+//    }
+//
+//
+//    @PostMapping
+//    public ResponseEntity<Void>
+//
 
 
 

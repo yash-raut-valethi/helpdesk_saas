@@ -108,7 +108,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
-            User user = userRepository.findByEmail(email)
+            User user = userRepository.findByEmailAndIsDeletedFalse(email)
                     .orElseThrow(() ->
                             new UsernameNotFoundException("User not found"));
 

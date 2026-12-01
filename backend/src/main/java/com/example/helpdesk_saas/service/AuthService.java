@@ -102,6 +102,7 @@ public class AuthService {
     public String forgotPassword(String email){
         Optional<User> optionalUser = userRepository.findByEmailAndIsDeletedFalse(email.trim());
         if(optionalUser.isEmpty()){
+
             throw new UserNotFoundException("Email id not registered. Please register first.");
         }
         String otp = EmailUtil.generateOTP();
@@ -135,6 +136,7 @@ public class AuthService {
         response.setRefreshToken(refreshToken);
         return response;
     }
+
 
 
 }

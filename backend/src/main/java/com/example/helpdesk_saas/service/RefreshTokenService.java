@@ -49,7 +49,7 @@ public class RefreshTokenService {
     @Transactional
     public String createRefreshToken(String email) {
 
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByEmailAndIsDeletedFalse(email)
                 .orElseThrow(() ->
                         new UserNotFoundException(
                                 "No user found in current session"

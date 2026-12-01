@@ -1,0 +1,56 @@
+package com.example.helpdesk_saas.models;
+
+
+import com.example.helpdesk_saas.enums.InvitationStatus;
+import com.example.helpdesk_saas.enums.AdminActionType;
+import com.example.helpdesk_saas.enums.OrganizationRole;
+import jakarta.persistence.*;
+import lombok.Data;
+
+import java.time.Instant;
+
+@Entity
+@Table(name = "organization_invitations")
+@Data
+public class OrganizationInvitation extends Basemodel {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organization_id", nullable = false)
+    private Organization organization;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "invited_by", nullable = false)
+    private User invitedBy;
+
+    @Column(nullable = false)
+    @JoinColumn(name = "invited_user", nullable = false)
+    private User invitedUser;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OrganizationRole role;
+
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AdminActionType type;
+
+    @Column(nullable = false, unique = true)
+    private String token;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id", nullable = false)
+    private Department department;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private InvitationStatus status = InvitationStatus.PENDING;
+
+    @Column(nullable = false)
+    private Instant expiresAt;
+
+    private Instant acceptedAt;
+
+    private boolean isDeleted = false;
+}
+

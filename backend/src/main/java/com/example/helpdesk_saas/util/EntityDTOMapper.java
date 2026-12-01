@@ -1,7 +1,9 @@
 package com.example.helpdesk_saas.util;
 
+import com.example.helpdesk_saas.dto.OrganizationInvitationDTO;
 import com.example.helpdesk_saas.dto.OrganizationResponseDTO;
 import com.example.helpdesk_saas.models.Organization;
+import com.example.helpdesk_saas.models.OrganizationInvitation;
 
 public class EntityDTOMapper {
 
@@ -22,4 +24,15 @@ public class EntityDTOMapper {
         return responseDTO;
     }
 
+    public static OrganizationInvitationDTO toOrganizationInvitationDTO(OrganizationInvitation invitation){
+        OrganizationInvitationDTO responseDTO = new OrganizationInvitationDTO();
+        responseDTO.setInvitedByEmail(invitation.getInvitedBy().getEmail());
+        responseDTO.setInvitedToEmail(invitation.getInvitedUser().getEmail());
+        responseDTO.setDepartmentName(invitation.getDepartment().getDepartmentName());
+
+
+
+
+        return responseDTO;
+    }
 }
