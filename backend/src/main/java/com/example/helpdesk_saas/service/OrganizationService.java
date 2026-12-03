@@ -15,13 +15,21 @@ import com.example.helpdesk_saas.repository.OrganizationRepository;
 import com.example.helpdesk_saas.repository.UserRepository;
 import com.example.helpdesk_saas.util.EmailUtil;
 import com.example.helpdesk_saas.util.EntityDTOMapper;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 import jakarta.persistence.*;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.crypto.SecretKey;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -33,11 +41,14 @@ import static com.example.helpdesk_saas.util.AuthUtil.getCurrentUserFromSession;
 @Service
 public class OrganizationService {
 
+
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final OrganizationMembershipRepository organizationMembershipRepository;
     private final MailService mailService;
     private final RedisTemplate<String,String> redisTemplate;
+    @Value("${JWT_SECRET}")
+    private String secretKey;
 
 
     public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationMembershipRepository organizationMembershipRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
@@ -86,6 +97,7 @@ public class OrganizationService {
         return EntityDTOMapper.toOrganizationResponseDTO(organization);
     }
 
+
     @Transactional
     public OrganizationResponseDTO editOrganizationDetails(String name, String slug,  String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl){
         User currentUser = getCurrentUserFromSession();
@@ -116,7 +128,7 @@ public class OrganizationService {
 
 
 
-@Transactionalgit
+@Transactional
 public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, String organizationSlug, AdminActionType actionType) {
     User currentUser = getCurrentUserFromSession();
     if (!currentUser.getEmail().equals(currentUserEmail)) {
@@ -137,9 +149,32 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public String generateInitialAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
 
+
+
+
+
+    public String generateInitialAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
+        Instant now = Instant.now();
+        SecretKey key = Keys.hmacShaKeyFor(
+                Decoders.BASE64.decode(secretKey)
+        );
+
+        return Jwts.builder()
+                .subject(currentUserEmail)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
+
+                .claim("email", currentUserEmail)
+                .claim("organization", organizationSlug)
+                .claim("actionType", actionType.name())
+                .claim("verificationStatus", "UNVERIFIED")
+                .claim("purpose", "INITIAL_ADMIN_VERIFICATION")
+
+                .signWith(key)
+                .compact();
     }
+
 
 
     public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String currentUserEmail, String otp) {
@@ -147,6 +182,11 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         if (!currentUser.getEmail().equals(currentUserEmail)) {
             throw new InvalidCredentialsException("User is not authorized to perform this action");
         }
+        if(){
+
+
+        }
+
 
     }
 
