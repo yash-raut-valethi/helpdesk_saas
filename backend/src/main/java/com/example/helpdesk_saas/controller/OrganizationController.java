@@ -44,8 +44,13 @@ public class OrganizationController {
     @PostMapping("/verify/action")
     public ResponseEntity<String> verifyAdminCriticalAction(@Valid @RequestBody AdminCriticalActionRequestDTO requestDTO){
         AdminCriticalActionResponseDTO response = organizationService.verifyAdmin(requestDTO.getCurrentUserEmail(), requestDTO.getSlug(), requestDTO.getActionType());
-
-
+        ResponseCookie jwtCookie = ResponseCookie.from("adminInitialToken", response.getFirstAdminToken())
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(Duration.ofMillis())
+                .sameSite("Lax")
+                .build();
 
         return ResponseEntity.ok(response.getMessage());
     }

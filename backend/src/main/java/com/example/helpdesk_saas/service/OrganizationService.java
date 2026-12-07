@@ -150,10 +150,6 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-
-
-
-
     public String generateInitialAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
@@ -177,22 +173,43 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String currentUserEmail, String otp) {
+    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String currentUserEmail, String otp, AdminActionType actionType, String organizationSlug) {
+        // verifying initial admin token pending
         User currentUser = getCurrentUserFromSession();
         if (!currentUser.getEmail().equals(currentUserEmail)) {
             throw new InvalidCredentialsException("User is not authorized to perform this action");
         }
-        if(){
 
+        if(otp == null || otp.isBlank()){
+            throw new InvalidCredentialsException("OTP is required");
 
         }
+        if(redisTemplate.ops)
+        AdminCriticalActionFinalResponseDTO responseDTO = new AdminCriticalActionFinalResponseDTO();
+        responseDTO.setMessage("OTP Verified!");
+        responseDTO.setFinalAdminToken(generateFinalAdminToken(currentUserEmail, organizationSlug, actionType));
+        return responseDTO ;
 
 
     }
 
     public String generateFinalAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType) {
+        Instant now = Instant.now();
+        SecretKey key = Keys.hmacShaKeyFor(
+                Decoders.BASE64.decode(secretKey)
+        );
+        return Jwts.builder()
+                .subject(currentUserEmail)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
 
-
+                .claim("email", currentUserEmail)
+                .claim("organizationSlug", organizationSlug)
+                .claim("actionType", actionType.name())
+                .claim("verificationStatus", "VERIFIED")
+                .claim("purpose", "FINAL_ADMIN_VERIFICATION")
+                .signWith(key)
+                .compact();
     }
 
 
