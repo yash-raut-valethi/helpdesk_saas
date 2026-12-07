@@ -28,10 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 import static com.example.helpdesk_saas.util.AuthUtil.getCurrentUserFromSession;
@@ -184,7 +181,9 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
             throw new InvalidCredentialsException("OTP is required");
 
         }
-        if(redisTemplate.ops)
+        if(!Objects.equals(redisTemplate.opsForValue().get(currentUserEmail), otp)){
+            throw new InvalidCredentialsException("OTP does not match");
+        }
         AdminCriticalActionFinalResponseDTO responseDTO = new AdminCriticalActionFinalResponseDTO();
         responseDTO.setMessage("OTP Verified!");
         responseDTO.setFinalAdminToken(generateFinalAdminToken(currentUserEmail, organizationSlug, actionType));
