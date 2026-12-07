@@ -133,7 +133,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
     Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(organizationSlug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
 
-    //send an email for otp verification to the current admin's email id (via dedicated util method)
+    //sending an email for otp verification to the current admin's email id (via dedicated util method)
     String subject = "OTP to verify Admin Action";
     String body = "Hello " + organization.getName()+ " Admin ! ,\n\n";
     sendEmailOtpForVerification(currentUser.getEmail(), subject, body);
@@ -170,7 +170,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String currentUserEmail, String otp, AdminActionType actionType, String organizationSlug) {
+    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String adminInitialAdminToken, String otp) {
         // verifying initial admin token pending
         User currentUser = getCurrentUserFromSession();
         if (!currentUser.getEmail().equals(currentUserEmail)) {
@@ -203,7 +203,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
                 .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
 
                 .claim("email", currentUserEmail)
-                .claim("organizationSlug", organizationSlug)
+                .claim("organization", organizationSlug)
                 .claim("actionType", actionType.name())
                 .claim("verificationStatus", "VERIFIED")
                 .claim("purpose", "FINAL_ADMIN_VERIFICATION")

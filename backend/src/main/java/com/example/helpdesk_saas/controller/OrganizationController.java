@@ -4,10 +4,12 @@ package com.example.helpdesk_saas.controller;
 import com.example.helpdesk_saas.dto.*;
 import com.example.helpdesk_saas.models.OrganizationMembership;
 import com.example.helpdesk_saas.service.OrganizationService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -42,33 +44,39 @@ public class OrganizationController {
 
 
     @PostMapping("/verify/action")
-    public ResponseEntity<String> verifyAdminCriticalAction(@Valid @RequestBody AdminCriticalActionRequestDTO requestDTO){
+    public ResponseEntity<String> verifyAdminCriticalAction(@Valid @RequestBody AdminCriticalActionRequestDTO requestDTO, HttpServletResponse servletResponse){
         AdminCriticalActionResponseDTO response = organizationService.verifyAdmin(requestDTO.getCurrentUserEmail(), requestDTO.getSlug(), requestDTO.getActionType());
-        ResponseCookie jwtCookie = ResponseCookie.from("adminInitialToken", response.getFirstAdminToken())
-                .httpOnly(true)
-                .secure(false)
-                .path("/")
-                .maxAge(Duration.ofMillis())
-                .sameSite("Lax")
-                .build();
-
-        return ResponseEntity.ok(response.getMessage());
-    }
-
-
-
-    @PostMapping("/verify/action/validate")
-    public ResponseEntity<String> validateOtpForAdminCriticalAction(@Valid AdminCriticalActionValidateRequestDTO requestDTO, HttpServletResponse response){
-        String finalAdminToken = organizationService.validateOTPAndGenerateFinalAdminToken(requestDTO.getCurrentUserEmail(),requestDTO.getOtp());
-
-        ResponseCookie adminCookie = ResponseCookie.from("adminToken", adminToken)
+        ResponseCookie adminInitialAccessCookie = ResponseCookie.from("adminInitialAccessToken", response.getFirstAdminToken())
                 .httpOnly(true)
                 .secure(false)
                 .path("/")
                 .maxAge(Duration.ofMillis(adminTokenExpiration))
                 .sameSite("Lax")
                 .build();
-        response.addHeader(HttpHeaders.SET_COOKIE, adminCookie.toString());
+
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, adminInitialAccessCookie.toString());
+        return ResponseEntity.ok(response.getMessage());
+    }
+
+
+
+    @PostMapping("/verify/action/validate")
+    public ResponseEntity<String> validateOtpForAdminCriticalAction(@Valid AdminCriticalActionValidateRequestDTO requestDTO, HttpServletRequest servletRequest, HttpServletResponse servletResponse){
+        String adminInitialAccessToken =  servletRequest.getHeader("adminInitialAccessToken");
+        if(adminInitialAccessToken == null || adminInitialAccessToken.isEmpty()){
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        AdminCriticalActionFinalResponseDTO response = organizationService.validateOTPAndGenerateFinalAdminToken(adminInitialAccessToken, requestDTO.getOtp());
+
+        ResponseCookie adminFinalAccessCookie = ResponseCookie.from("adminFinalAccessToken", response.getFinalAdminToken())
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(Duration.ofMillis(adminTokenExpiration))
+                .sameSite("Lax")
+                .build();
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, adminFinalAccessCookie.toString());
         return ResponseEntity.ok("OTP validated! Please continue with the intended action.");
     }
 
