@@ -15,6 +15,8 @@ import com.example.helpdesk_saas.repository.OrganizationRepository;
 import com.example.helpdesk_saas.repository.UserRepository;
 import com.example.helpdesk_saas.util.EmailUtil;
 import com.example.helpdesk_saas.util.EntityDTOMapper;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -45,7 +47,7 @@ public class OrganizationService {
     private final MailService mailService;
     private final RedisTemplate<String,String> redisTemplate;
     @Value("${JWT_SECRET}")
-    private String secretKey;
+    private String jwtSecret;
 
 
     public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationMembershipRepository organizationMembershipRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
@@ -133,7 +135,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
     Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(organizationSlug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
 
-    //sending an email for otp verification to the current admin's email id (via dedicated util method)
+    // below sending an otp email for verification of the current admin's email id (via dedicated util method)
     String subject = "OTP to verify Admin Action";
     String body = "Hello " + organization.getName()+ " Admin ! ,\n\n";
     sendEmailOtpForVerification(currentUser.getEmail(), subject, body);
@@ -150,7 +152,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     public String generateInitialAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode(secretKey)
+                Decoders.BASE64.decode(jwtSecret)
         );
 
         return Jwts.builder()
@@ -170,41 +172,48 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String adminInitialAdminToken, String otp) {
-        // verifying initial admin token pending
+    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String adminInitialAccessToken, String otp) {
         User currentUser = getCurrentUserFromSession();
-        if (!currentUser.getEmail().equals(currentUserEmail)) {
-            throw new InvalidCredentialsException("User is not authorized to perform this action");
-        }
-
         if(otp == null || otp.isBlank()){
             throw new InvalidCredentialsException("OTP is required");
-
         }
-        if(!Objects.equals(redisTemplate.opsForValue().get(currentUserEmail), otp)){
+
+        if(!verifyInitialAdminToken(adminInitialAccessToken, currentUser.getEmail())){
+            throw new UnAuthorizedAccessException("User unauthorized to perform this action");
+        }
+
+
+        if(!Objects.equals(redisTemplate.opsForValue().get(currentUser.getEmail()), otp)){
             throw new InvalidCredentialsException("OTP does not match");
         }
         AdminCriticalActionFinalResponseDTO responseDTO = new AdminCriticalActionFinalResponseDTO();
         responseDTO.setMessage("OTP Verified!");
-        responseDTO.setFinalAdminToken(generateFinalAdminToken(currentUserEmail, organizationSlug, actionType));
+        responseDTO.setFinalAdminToken(generateFinalAdminToken(currentUser.getEmail(), adminInitialAccessToken));
         return responseDTO ;
 
 
     }
 
-    public String generateFinalAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType) {
+    public String generateFinalAdminToken(String currentUserEmail, String adminInitialAccessToken) {
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
-                Decoders.BASE64.decode(secretKey)
+                Decoders.BASE64.decode(jwtSecret)
         );
+
+        Claims claims = Jwts.parser()
+                .verifyWith(key)
+                .build()
+                .parseSignedClaims(adminInitialAccessToken)
+                .getPayload();
+
         return Jwts.builder()
                 .subject(currentUserEmail)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
 
                 .claim("email", currentUserEmail)
-                .claim("organization", organizationSlug)
-                .claim("actionType", actionType.name())
+                .claim("organization", claims.get("organization",String.class))
+                .claim("actionType", claims.get("actionType",String.class))
                 .claim("verificationStatus", "VERIFIED")
                 .claim("purpose", "FINAL_ADMIN_VERIFICATION")
                 .signWith(key)
@@ -257,12 +266,44 @@ public void sendEmailOtpForVerification(String to, String subject, String body) 
 }
 
 
+    public boolean verifyInitialAdminToken(
+            String token,
+            String currentUserEmail
+    ) {
+
+        try {
+
+            SecretKey key = Keys.hmacShaKeyFor(
+                    Decoders.BASE64.decode(jwtSecret)
+            );
+
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            return claims.getSubject().equals(currentUserEmail)
+                    && claims.get("verificationStatus", String.class)
+                    .equals("UNVERIFIED")
+                    && claims.get("purpose", String.class)
+                    .equals("INITIAL_ADMIN_VERIFICATION");
+
+        } catch (JwtException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+
 
 
 }
-
-
-
+//
+//
+// && claims.get("organization", String.class)
+//                    .equals(organizationSlug)
+//                    && claims.get("actionType", String.class)
+//                    .equals(actionType.name())
 
 //
 //        // Change Admin update for organization
