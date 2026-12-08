@@ -294,9 +294,6 @@ public void sendEmailOtpForVerification(String to, String subject, String body) 
         }
     }
 
-
-
-
 }
 //
 //
