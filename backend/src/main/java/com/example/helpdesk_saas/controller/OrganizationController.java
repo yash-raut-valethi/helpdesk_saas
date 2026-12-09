@@ -61,8 +61,7 @@ public class OrganizationController {
 
 
     @PostMapping("/verify/action/validate")
-    public ResponseEntity<String> validateOtpForAdminCriticalAction(@Valid AdminCriticalActionValidateRequestDTO requestDTO, HttpServletRequest servletRequest, HttpServletResponse servletResponse){
-        String adminInitialAccessToken =  servletRequest.getHeader("adminInitialAccessToken");
+    public ResponseEntity<String> validateOtpForAdminCriticalAction(@Valid @RequestBody AdminCriticalActionValidateRequestDTO requestDTO, @CookieValue(name = "adminInitialAccessToken", required = false) String adminInitialAccessToken, HttpServletResponse servletResponse){
         if(adminInitialAccessToken == null || adminInitialAccessToken.isEmpty()){
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -87,10 +86,27 @@ public class OrganizationController {
     }
 
 
-    @DeleteMapping("/deActivate-organization")
-    public ResponseEntity<DeletedOrganizationResponseDTO> deActivateOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO){
+    @PostMapping("/add/member")
+    public ResponseEntity<MemberResponseDTO> addMemberToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
 
-        DeletedOrganizationResponseDTO responseDTO = organizationService.deActivateOrganization(requestDTO.getSlug());
+    }
+
+    @PostMapping("/block/member")
+    public ResponseEntity<MemberResponseDTO> blockMemberFromOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+
+    }
+
+    @PostMapping("/assign/admin")
+    public ResponseEntity<MemberResponseDTO> assignNewAdminForOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+
+    }
+
+    @DeleteMapping("/deActivate-organization")
+    public ResponseEntity<DeletedOrganizationResponseDTO> deActivateOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+        if (adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        DeletedOrganizationResponseDTO responseDTO = organizationService.deActivateOrganization(adminFinalAccessToken , requestDTO.getSlug());
         return ResponseEntity.ok(responseDTO);
     }
 

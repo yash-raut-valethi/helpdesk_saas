@@ -221,49 +221,55 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
 
 
+//
+//    public assignNewAdmin(){
+//
+//    }
+
+
     @Transactional
-public List<OrganizationResponseDTO> getOrganizations(){
-    User currentUser = getCurrentUserFromSession();
-    List<Organization> organizations = organizationRepository.findByMemberships_Member_EmailAndIsDeletedFalseAndMemberships_IsDeletedFalse(currentUser.getEmail());
-    List<OrganizationResponseDTO> responseDTOs = new ArrayList<>();
-    for(Organization organization: organizations){
-        responseDTOs.add(EntityDTOMapper.toOrganizationResponseDTO(organization));
-    }
-    return responseDTOs;
-}
-
-
-@Transactional
-public DeletedOrganizationResponseDTO deActivateOrganization(String slug){
-    User currentUser = getCurrentUserFromSession();
-    Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(slug, currentUser).orElseThrow(()-> new OrganizationNotFoundException("Organization not found Or User is not an Admin"));
-    organization.setDeleted(true);
-    organizationRepository.save(organization);
-    DeletedOrganizationResponseDTO responseDTO =  new DeletedOrganizationResponseDTO();
-    responseDTO.setName(organization.getName());
-    responseDTO.setSlug(organization.getSlug());
-    responseDTO.setContactEmail(organization.getContactEmail());
-    responseDTO.setContactPhone(organization.getContactPhone());
-    responseDTO.setDescription(organization.getDescription());
-    return responseDTO;
-
-}
-
-
-
-public void sendEmailOtpForVerification(String to, String subject, String body) {
-    try {
-        String otp = EmailUtil.generateOTP();
-        body += "Below is your OTP for verifying that the action of admin change is intended and authorized by you: \n\n" + otp + "\n\nThis OTP is valid for 5 minutes. Please do not share the otp with anyone.";
-        mailService.sendSimpleMail(to,subject,body);
-        redisTemplate.opsForValue().set(to, otp,  5,
-                TimeUnit.MINUTES);
-    }
-    catch(Exception e){
-        throw new EmailException("Error sending email to the user.");
+    public List<OrganizationResponseDTO> getOrganizations(){
+        User currentUser = getCurrentUserFromSession();
+        List<Organization> organizations = organizationRepository.findByMemberships_Member_EmailAndIsDeletedFalseAndMemberships_IsDeletedFalse(currentUser.getEmail());
+        List<OrganizationResponseDTO> responseDTOs = new ArrayList<>();
+        for(Organization organization: organizations){
+            responseDTOs.add(EntityDTOMapper.toOrganizationResponseDTO(organization));
+        }
+        return responseDTOs;
     }
 
-}
+
+    @Transactional
+    public DeletedOrganizationResponseDTO deActivateOrganization(String adminAccessToken, String slug){
+        User currentUser = getCurrentUserFromSession();
+        Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(slug, currentUser).orElseThrow(()-> new OrganizationNotFoundException("Organization not found Or User is not an Admin"));
+        organization.setDeleted(true);
+        organizationRepository.save(organization);
+        DeletedOrganizationResponseDTO responseDTO =  new DeletedOrganizationResponseDTO();
+        responseDTO.setName(organization.getName());
+        responseDTO.setSlug(organization.getSlug());
+        responseDTO.setContactEmail(organization.getContactEmail());
+        responseDTO.setContactPhone(organization.getContactPhone());
+        responseDTO.setDescription(organization.getDescription());
+        return responseDTO;
+
+    }
+
+
+
+    public void sendEmailOtpForVerification(String to, String subject, String body) {
+        try {
+            String otp = EmailUtil.generateOTP();
+            body += "Below is your OTP for verifying that the action of admin change is intended and authorized by you: \n\n" + otp + "\n\nThis OTP is valid for 5 minutes. Please do not share the otp with anyone.";
+            mailService.sendSimpleMail(to,subject,body);
+            redisTemplate.opsForValue().set(to, otp,  5,
+                    TimeUnit.MINUTES);
+        }
+        catch(Exception e){
+            throw new EmailException("Error sending email to the user.");
+        }
+
+    }
 
 
     public boolean verifyInitialAdminToken(
@@ -295,6 +301,10 @@ public void sendEmailOtpForVerification(String to, String subject, String body) 
     }
 
 }
+
+
+
+
 //
 //
 // && claims.get("organization", String.class)
