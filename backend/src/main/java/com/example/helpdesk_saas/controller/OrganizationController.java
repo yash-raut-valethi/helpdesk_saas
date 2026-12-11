@@ -88,6 +88,7 @@ public class OrganizationController {
 
     @PostMapping("/add/member")
     public ResponseEntity<MemberResponseDTO> addMemberToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+        MemberResponseDTO responseDTO= organizationService.addMemberToOrganization();
 
     }
 
@@ -100,6 +101,8 @@ public class OrganizationController {
     public ResponseEntity<MemberResponseDTO> assignNewAdminForOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
 
     }
+
+
 
     @DeleteMapping("/deActivate-organization")
     public ResponseEntity<DeletedOrganizationResponseDTO> deActivateOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
