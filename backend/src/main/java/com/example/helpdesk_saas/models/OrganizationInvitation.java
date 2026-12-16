@@ -40,7 +40,7 @@ public class OrganizationInvitation extends Basemodel {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id", nullable = false)
-    private Department department;
+    private OrganizationDepartmen department;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

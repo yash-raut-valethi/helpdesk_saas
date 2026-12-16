@@ -2,11 +2,14 @@ package com.example.helpdesk_saas.service;
 
 import com.example.helpdesk_saas.dto.*;
 import com.example.helpdesk_saas.enums.AdminActionType;
+import com.example.helpdesk_saas.enums.InvitationStatus;
 import com.example.helpdesk_saas.enums.OrganizationRole;
 import com.example.helpdesk_saas.exception.*;
 import com.example.helpdesk_saas.models.Organization;
+import com.example.helpdesk_saas.models.OrganizationInvitation;
 import com.example.helpdesk_saas.models.OrganizationMembership;
 import com.example.helpdesk_saas.models.User;
+import com.example.helpdesk_saas.repository.OrganizationInvitationRepository;
 import com.example.helpdesk_saas.repository.OrganizationMembershipRepository;
 import com.example.helpdesk_saas.repository.OrganizationRepository;
 import com.example.helpdesk_saas.repository.UserRepository;
@@ -41,18 +44,20 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
     private final OrganizationMembershipRepository organizationMembershipRepository;
+    private final OrganizationInvitationRepository organizationInvitationRepository;
     private final MailService mailService;
     private final RedisTemplate<String,String> redisTemplate;
     @Value("${JWT_SECRET}")
     private String jwtSecret;
 
 
-    public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationMembershipRepository organizationMembershipRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
+    public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationInvitationRepository organizationInvitationRepository, OrganizationMembershipRepository organizationMembershipRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.organizationMembershipRepository = organizationMembershipRepository;
         this.mailService = mailService;
         this.redisTemplate = redisTemplate;
+        this.organizationInvitationRepository = organizationInvitationRepository;
     }
 
     @Transactional
@@ -191,7 +196,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
     }
 
-    //helper method
+    // helper method
     public String generateFinalAdminAccessToken(String currentUserEmail, String adminInitialAccessToken) {
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
@@ -224,6 +229,8 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     public MemberResponseDTO addMemberToOrganization(String finalAdminAccessToken, String email){
 
 
+
+
     }
 
 
@@ -231,8 +238,11 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     public void assignNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
         User currentUser = getCurrentUserFromSession();
         Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
-        if(!claims.get("actionType",String.class).equals("")){}
+        if(!claims.get("actionType",String.class).equals("ASSIGN_ORG_ADMIN")){
+            throw new IllegalStateException("Invalid action type detected");
+        }
 
+        Organization organization = claims.get("organization",Organization.class);
         User newAdmin = userRepository.findByEmailAndIsDeletedFalse(newAdminEmail)
             .orElseThrow(() ->
                     new UserNotFoundException("Invalid or unregistered email id entered."));
@@ -244,54 +254,48 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
         List<OrganizationMembership> memberships = organization.getMemberships();
 
-OrganizationMembership previousAdminMembership = memberships.stream()
-        .filter(m -> !m.isDeleted()
-                && m.getMember().getId().equals(currentUser.getId())
-                && m.getRole() == OrganizationRole.ADMIN)
-        .findFirst()
-        .orElseThrow(() ->
-                new OrganizationMemberNotFound("Current admin membership not found"));
+        OrganizationMembership currentAdminMembership = memberships.stream()
+                .filter(m -> !m.isDeleted()
+                        && m.getMember().getId().equals(currentUser.getId())
+                        && m.getRole() == OrganizationRole.ADMIN)
+                .findFirst()
+                .orElseThrow(() ->
+                        new OrganizationMemberNotFound("Current admin membership not found"));
 
-OrganizationMembership existingNewAdminMembership = memberships.stream()
-        .filter(m -> !m.isDeleted()
-                && m.getMember().getId().equals(newAdmin.getId()) && m.getRole() == OrganizationRole.AGENT)
-        .findFirst()
-        .orElseThrow(() ->
-                new OrganizationMemberNotFound(
-                        "Email account is not a staff agent of the organization."));
+        OrganizationMembership newAdminCurrentMembership = memberships.stream()
+                .filter(m -> !m.isDeleted()
+                        && m.getMember().getId().equals(newAdmin.getId()) && m.getRole() == OrganizationRole.AGENT)
+                .findFirst()
+                .orElseThrow(() ->
+                        new OrganizationMemberNotFound(
+                                "Email account is not a staff agent of the organization."));
 
+        newAdminCurrentMembership.setDeleted(true);
 
-
-        previousAdminMembership.setDeleted(true);
-        existingNewAdminMembership.setDeleted(true);
-
-        organizationMembershipRepository.save(previousAdminMembership);
-        organizationMembershipRepository.save(existingNewAdminMembership);
-
-// Create AGENT membership for previous admin
-OrganizationMembership previousAdminAgentMembership = new OrganizationMembership();
-        previousAdminAgentMembership.setOrganization(organization);
-        previousAdminAgentMembership.setMember(currentUser);
-        previousAdminAgentMembership.setRole(OrganizationRole.AGENT);
-        previousAdminAgentMembership.setDeleted(false);
+        organizationMembershipRepository.save(newAdminCurrentMembership);
 
 
+        // Create invitation for new admin
+        OrganizationInvitation newAdminInvitation = new OrganizationInvitation();
+        newAdminInvitation.setOrganization(organization);
+        newAdminInvitation.setRole(OrganizationRole.ADMIN);
+        newAdminInvitation.setInvitedBy(currentUser);
+        newAdminInvitation.setInvitedUser(newAdmin);
+        newAdminInvitation.setStatus(InvitationStatus.ACTIVE);
+        newAdminInvitation.setExpiresAt(Instant.now().plus(48, ChronoUnit.HOURS));
 
-// Create ADMIN membership for new admin
-OrganizationMembership newAdminMembership = new OrganizationMembership();
-        newAdminMembership.setOrganization(organization);
-        newAdminMembership.setMember(newAdmin);
-        newAdminMembership.setRole(OrganizationRole.ADMIN);
-        newAdminMembership.setDeleted(false);
+        organizationInvitationRepository.save(newAdminInvitation);
 
-        organizationMembershipRepository.save(previousAdminAgentMembership);
-        organizationMembershipRepository.save(newAdminMembership);
-
-        organization.getMemberships().add(previousAdminAgentMembership);
-        organization.getMemberships().add(newAdminMembership);
-
-        organization.setAdmin(newAdmin);
-
+        // send email to the new admin's mail id regarding the invitation
+        try {
+            String to = newAdmin.getEmail();
+            String subject = "HelpDesk App: Organization Admin Invitation";
+            String message = "Hello " + newAdmin.getName() + ",\n" + "You have been invited to become an Admin for your member organization : " + organization.getName() + "\n" + "Please accept this invitation by logging in to HelpDesk App and clicking on 'Accept Invitation' in the Invitations section on your Dashboard. Please note that this invitation is valid for next 48 hours";
+            mailService.sendSimpleMail(to, subject, message);
+        }
+        catch(Exception e){
+            throw new EmailException("Failed to send e-mail to the user");
+        }
     }
 
 
@@ -461,6 +465,21 @@ OrganizationMembership newAdminMembership = new OrganizationMembership();
 //        previousAdminAgentMembership.setDeleted(false);
 //
 //
+//// Create ADMIN membership for new admin
+//OrganizationMembership newAdminMembership = new OrganizationMembership();
+//        newAdminMembership.setOrganization(organization);
+//        newAdminMembership.setMember(newAdmin);
+//        newAdminMembership.setRole(OrganizationRole.ADMIN);
+//        newAdminMembership.setDeleted(false);
+//
+//        organizationMembershipRepository.save(previousAdminAgentMembership);
+//        organizationMembershipRepository.save(newAdminMembership);
+//
+//        organization.getMemberships().add(previousAdminAgentMembership);
+//        organization.getMemberships().add(newAdminMembership);
+//
+//        organization.setAdmin(newAdmin);
+
 //// Create ADMIN membership for new admin
 //OrganizationMembership newAdminMembership = new OrganizationMembership();
 //        newAdminMembership.setOrganization(organization);

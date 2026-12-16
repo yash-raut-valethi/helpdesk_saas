@@ -8,6 +8,6 @@ import lombok.Data;
 @Data
 public class OrganizationAgent extends User{
     private Organization organization;
-    private Department department;
+    private OrganizationDepartmen organizationDepartment;
     private OrganizationInvitation invitation;
 }
