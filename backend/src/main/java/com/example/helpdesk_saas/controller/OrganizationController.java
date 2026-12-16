@@ -66,9 +66,9 @@ public class OrganizationController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        AdminCriticalActionFinalResponseDTO response = organizationService.validateOTPAndGenerateFinalAdminToken(adminInitialAccessToken, requestDTO.getOtp());
+        AdminCriticalActionFinalResponseDTO response = organizationService.validateOTPAndGenerateFinalAdminAccessToken(adminInitialAccessToken, requestDTO.getOtp());
 
-        ResponseCookie adminFinalAccessCookie = ResponseCookie.from("adminFinalAccessToken", response.getFinalAdminToken())
+        ResponseCookie adminFinalAccessCookie = ResponseCookie.from("adminFinalAccessToken", response.getFinalAdminAccessToken())
                 .httpOnly(true)
                 .secure(false)
                 .path("/")
@@ -88,7 +88,8 @@ public class OrganizationController {
 
     @PostMapping("/add/member")
     public ResponseEntity<MemberResponseDTO> addMemberToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
-        MemberResponseDTO responseDTO= organizationService.addMemberToOrganization();
+        MemberResponseDTO responseDTO= organizationService.addMemberToOrganization(adminFinalAccessToken, requestDTO.getEmail());
+
 
     }
 

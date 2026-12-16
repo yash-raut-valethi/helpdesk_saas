@@ -1,9 +1,6 @@
 package com.example.helpdesk_saas.service;
 
-import com.example.helpdesk_saas.dto.AdminCriticalActionFinalResponseDTO;
-import com.example.helpdesk_saas.dto.AdminCriticalActionResponseDTO;
-import com.example.helpdesk_saas.dto.DeletedOrganizationResponseDTO;
-import com.example.helpdesk_saas.dto.OrganizationResponseDTO;
+import com.example.helpdesk_saas.dto.*;
 import com.example.helpdesk_saas.enums.AdminActionType;
 import com.example.helpdesk_saas.enums.OrganizationRole;
 import com.example.helpdesk_saas.exception.*;
@@ -141,7 +138,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     sendEmailOtpForVerification(currentUser.getEmail(), subject, body);
     AdminCriticalActionResponseDTO responseDTO = new AdminCriticalActionResponseDTO();
     responseDTO.setMessage("Please check the OTP sent to the registered email ID");
-    responseDTO.setFirstAdminToken(generateInitialAdminToken(currentUserEmail, organizationSlug, actionType));
+    responseDTO.setFirstAdminToken(generateInitialAdminAccessToken(currentUserEmail, organizationSlug, actionType));
     return responseDTO ;
 
     }
@@ -149,7 +146,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public String generateInitialAdminToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
+    public String generateInitialAdminAccessToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
                 Decoders.BASE64.decode(jwtSecret)
@@ -172,13 +169,13 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminToken(String adminInitialAccessToken, String otp) {
+    public AdminCriticalActionFinalResponseDTO validateOTPAndGenerateFinalAdminAccessToken(String adminInitialAccessToken, String otp) {
         User currentUser = getCurrentUserFromSession();
         if(otp == null || otp.isBlank()){
             throw new InvalidCredentialsException("OTP is required");
         }
 
-        if(!verifyInitialAdminToken(adminInitialAccessToken, currentUser.getEmail())){
+        if(!verifyInitialAdminAccessToken(adminInitialAccessToken, currentUser.getEmail())){
             throw new UnAuthorizedAccessException("User unauthorized to perform this action");
         }
 
@@ -188,13 +185,14 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         }
         AdminCriticalActionFinalResponseDTO responseDTO = new AdminCriticalActionFinalResponseDTO();
         responseDTO.setMessage("OTP Verified!");
-        responseDTO.setFinalAdminToken(generateFinalAdminToken(currentUser.getEmail(), adminInitialAccessToken));
+        responseDTO.setFinalAdminAccessToken(generateFinalAdminAccessToken(currentUser.getEmail(), adminInitialAccessToken));
         return responseDTO ;
 
 
     }
 
-    public String generateFinalAdminToken(String currentUserEmail, String adminInitialAccessToken) {
+    //helper method
+    public String generateFinalAdminAccessToken(String currentUserEmail, String adminInitialAccessToken) {
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
                 Decoders.BASE64.decode(jwtSecret)
@@ -221,10 +219,81 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
 
 
-//
-//    public assignNewAdmin(){
-//
-//    }
+
+    @Transactional
+    public MemberResponseDTO addMemberToOrganization(String finalAdminAccessToken, String email){
+
+
+    }
+
+
+    @Transactional
+    public void assignNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
+        User currentUser = getCurrentUserFromSession();
+        Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
+        if(!claims.get("actionType",String.class).equals("")){}
+
+        User newAdmin = userRepository.findByEmailAndIsDeletedFalse(newAdminEmail)
+            .orElseThrow(() ->
+                    new UserNotFoundException("Invalid or unregistered email id entered."));
+
+        if (newAdmin.getId().equals(currentUser.getId())) {
+        throw new IllegalArgumentException("Given account is already an admin");
+        }
+
+
+        List<OrganizationMembership> memberships = organization.getMemberships();
+
+OrganizationMembership previousAdminMembership = memberships.stream()
+        .filter(m -> !m.isDeleted()
+                && m.getMember().getId().equals(currentUser.getId())
+                && m.getRole() == OrganizationRole.ADMIN)
+        .findFirst()
+        .orElseThrow(() ->
+                new OrganizationMemberNotFound("Current admin membership not found"));
+
+OrganizationMembership existingNewAdminMembership = memberships.stream()
+        .filter(m -> !m.isDeleted()
+                && m.getMember().getId().equals(newAdmin.getId()) && m.getRole() == OrganizationRole.AGENT)
+        .findFirst()
+        .orElseThrow(() ->
+                new OrganizationMemberNotFound(
+                        "Email account is not a staff agent of the organization."));
+
+
+
+        previousAdminMembership.setDeleted(true);
+        existingNewAdminMembership.setDeleted(true);
+
+        organizationMembershipRepository.save(previousAdminMembership);
+        organizationMembershipRepository.save(existingNewAdminMembership);
+
+// Create AGENT membership for previous admin
+OrganizationMembership previousAdminAgentMembership = new OrganizationMembership();
+        previousAdminAgentMembership.setOrganization(organization);
+        previousAdminAgentMembership.setMember(currentUser);
+        previousAdminAgentMembership.setRole(OrganizationRole.AGENT);
+        previousAdminAgentMembership.setDeleted(false);
+
+
+
+// Create ADMIN membership for new admin
+OrganizationMembership newAdminMembership = new OrganizationMembership();
+        newAdminMembership.setOrganization(organization);
+        newAdminMembership.setMember(newAdmin);
+        newAdminMembership.setRole(OrganizationRole.ADMIN);
+        newAdminMembership.setDeleted(false);
+
+        organizationMembershipRepository.save(previousAdminAgentMembership);
+        organizationMembershipRepository.save(newAdminMembership);
+
+        organization.getMemberships().add(previousAdminAgentMembership);
+        organization.getMemberships().add(newAdminMembership);
+
+        organization.setAdmin(newAdmin);
+
+    }
+
 
 
     @Transactional
@@ -272,7 +341,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
 
 
-    public boolean verifyInitialAdminToken(
+    public boolean verifyInitialAdminAccessToken(
             String token,
             String currentUserEmail
     ) {
@@ -299,6 +368,38 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
             return false;
         }
     }
+
+    public Claims verifyFinalAdminAccessToken(
+            String token,
+            String currentUserEmail
+    ) {
+
+        try {
+
+            SecretKey key = Keys.hmacShaKeyFor(
+                    Decoders.BASE64.decode(jwtSecret)
+            );
+
+            Claims claims = Jwts.parser()
+                    .verifyWith(key)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            if(!(claims.getSubject().equals(currentUserEmail)
+                    && claims.get("verificationStatus", String.class)
+                    .equals("VERIFIED")
+                    && claims.get("purpose", String.class)
+                    .equals("FINAL_ADMIN_VERIFICATION"))){
+                throw new UnAuthorizedAccessException("User unauthorized to perform this action");
+            }
+            return claims;
+
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new  UnAuthorizedAccessException("User unauthorized to perform this action");
+        }
+    }
+
 
 }
 
@@ -342,7 +443,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 //        .findFirst()
 //        .orElseThrow(() ->
 //                new OrganizationMemberNotFound(
-//                        "Email account is not a staff member of the organization."));
+//                        "Email account is not a staff agent of the organization."));
 //
 //
 //

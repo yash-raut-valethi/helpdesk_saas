@@ -7,5 +7,5 @@ import lombok.Data;
 public class AdminCriticalActionFinalResponseDTO {
 
     private String message;
-    private String finalAdminToken;
+    private String finalAdminAccessToken;
 }
