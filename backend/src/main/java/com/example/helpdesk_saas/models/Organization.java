@@ -16,7 +16,7 @@ public class Organization extends Basemodel{
     @Column(nullable=false, length= 100)
     private String name;
     @Column(nullable = false, length = 50)
-    private String slug;
+    private String organizationIdentifier;
 
     @Column(length = 1000)
     private String description;

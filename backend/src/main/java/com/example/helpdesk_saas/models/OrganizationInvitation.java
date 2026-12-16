@@ -14,6 +14,8 @@ import java.time.Instant;
 @Data
 public class OrganizationInvitation extends Basemodel {
 
+    private String inviteCode;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "organization_id", nullable = false)
     private Organization organization;
@@ -40,7 +42,7 @@ public class OrganizationInvitation extends Basemodel {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id", nullable = false)
-    private OrganizationDepartmen department;
+    private OrganizationDepartment department;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -49,7 +51,7 @@ public class OrganizationInvitation extends Basemodel {
     @Column(nullable = false)
     private Instant expiresAt;
 
-    private Instant acceptedAt;
+    private Instant acceptedOrRejectedAt;
 
     private boolean isDeleted = false;
 }

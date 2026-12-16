@@ -6,7 +6,7 @@ import lombok.Data;
 
 @Entity
 @Data
-public class OrganizationDepartmen extends Basemodel {
+public class OrganizationDepartment extends Basemodel {
 
     @ManyToOne
     private Organization organization;

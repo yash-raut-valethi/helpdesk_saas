@@ -28,7 +28,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
+import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -49,6 +51,11 @@ public class OrganizationService {
     private final RedisTemplate<String,String> redisTemplate;
     @Value("${JWT_SECRET}")
     private String jwtSecret;
+    private static final String CHARACTERS =
+            "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
 
 
     public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationInvitationRepository organizationInvitationRepository, OrganizationMembershipRepository organizationMembershipRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
@@ -61,20 +68,20 @@ public class OrganizationService {
     }
 
     @Transactional
-    public OrganizationResponseDTO createOrganization(String name, String slug, String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl) {
+    public OrganizationResponseDTO createOrganization(String name, String organizationIdentifier, String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl) {
         User currentUser = getCurrentUserFromSession();
         User creator = userRepository.findByEmailAndIsDeletedFalse(currentUser.getEmail()).orElseThrow(() -> new UserNotFoundException("User is not authorized to perform action"));
         if (organizationRepository.findByNameAndIsDeletedFalse(name).isPresent()) {
             throw new OrganizationAlreadyExistException("Organization with this name already exists");
         }
-        if (organizationRepository.findBySlugAndIsDeletedFalse(slug).isPresent()) {
+        if (organizationRepository.findByOrganizationIdentifierAndIsDeletedFalse(organizationIdentifier).isPresent()) {
             throw new OrganizationAlreadyExistException("Organization with this slug already exists");
         }
 
         Organization organization = new Organization();
 
         organization.setName(name);
-        organization.setSlug(slug);
+        organization.setOrganizationIdentifier(organizationIdentifier);
         organization.setDescription(description);
         organization.setContactEmail(contactEmail);
         organization.setContactPhone(contactPhone);
@@ -102,7 +109,7 @@ public class OrganizationService {
     @Transactional
     public OrganizationResponseDTO editOrganizationDetails(String name, String slug,  String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl){
         User currentUser = getCurrentUserFromSession();
-        Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(slug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
+        Organization organization = organizationRepository.findByOrganizationIdentifierAndAdminAndIsDeletedFalse(slug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
 
         if(name!=null && !name.isBlank() && !name.trim().equals(organization.getName())  && organizationRepository.findByNameAndIsDeletedFalse(name.trim()).isPresent()){
             throw new OrganizationAlreadyExistException("Organization with this name already exists");
@@ -135,7 +142,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     if (!currentUser.getEmail().equals(currentUserEmail)) {
         throw new InvalidCredentialsException("User is not authorized to perform this action");
     }
-    Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(organizationSlug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
+    Organization organization = organizationRepository.findByOrganizationIdentifierAndAdminAndIsDeletedFalse(organizationSlug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
 
     // below sending an otp email for verification of the current admin's email id (via dedicated util method)
     String subject = "OTP to verify Admin Action";
@@ -226,8 +233,17 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
     @Transactional
-    public MemberResponseDTO addMemberToOrganization(String finalAdminAccessToken, String email){
+    public MemberResponseDTO inviteAgentToOrganization(String finalAdminAccessToken, String memberEmail){
+        User currentUser = getCurrentUserFromSession();
+        Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
+        if(!claims.get("actionType",String.class).equals("ADD_NEW_MEMBER")){
+            throw new IllegalStateException("Invalid action type detected");
+        }
 
+        Organization organization = claims.get("organization",Organization.class);
+        User newMember = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
+                .orElseThrow(() ->
+                        new UserNotFoundException("Invalid or unregistered email id entered."));
 
 
 
@@ -235,7 +251,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
     @Transactional
-    public void assignNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
+    public void inviteNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
         User currentUser = getCurrentUserFromSession();
         Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
         if(!claims.get("actionType",String.class).equals("ASSIGN_ORG_ADMIN")){
@@ -277,6 +293,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
         // Create invitation for new admin
         OrganizationInvitation newAdminInvitation = new OrganizationInvitation();
+        newAdminInvitation.setInviteCode(generateInvitationCode());
         newAdminInvitation.setOrganization(organization);
         newAdminInvitation.setRole(OrganizationRole.ADMIN);
         newAdminInvitation.setInvitedBy(currentUser);
@@ -296,6 +313,22 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         catch(Exception e){
             throw new EmailException("Failed to send e-mail to the user");
         }
+        // create invitation dto
+//        private String inviteCode;
+//        private String inviteeEmail;
+//        private LocalDateTime invitedAt;
+//        private String inviteeName;
+//        private String inviteePhone;
+//        private String inviteStatus;
+//        private LocalDateTime inviteAcceptedOrRejectedAt;
+//        private String organizationName;
+//        private String organizationIdentifier;
+//        private String organizationRole;
+//        private String department = "Not Applicable";
+//
+
+        InviteResponseDTO  newAdminInvitationDTO = new InviteResponseDTO();
+        newAdminInvitationDTO.setInviteCode(generateInvitationCode());
     }
 
 
@@ -315,12 +348,12 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     @Transactional
     public DeletedOrganizationResponseDTO deActivateOrganization(String adminAccessToken, String slug){
         User currentUser = getCurrentUserFromSession();
-        Organization organization = organizationRepository.findBySlugAndAdminAndIsDeletedFalse(slug, currentUser).orElseThrow(()-> new OrganizationNotFoundException("Organization not found Or User is not an Admin"));
+        Organization organization = organizationRepository.findByOrganizationIdentifierAndAdminAndIsDeletedFalse(slug, currentUser).orElseThrow(()-> new OrganizationNotFoundException("Organization not found Or User is not an Admin"));
         organization.setDeleted(true);
         organizationRepository.save(organization);
         DeletedOrganizationResponseDTO responseDTO =  new DeletedOrganizationResponseDTO();
         responseDTO.setName(organization.getName());
-        responseDTO.setSlug(organization.getSlug());
+        responseDTO.setOrganizationIdentifier(organization.getOrganizationIdentifier());
         responseDTO.setContactEmail(organization.getContactEmail());
         responseDTO.setContactPhone(organization.getContactPhone());
         responseDTO.setDescription(organization.getDescription());
@@ -404,6 +437,31 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         }
     }
 
+// helper method
+public String generateInvitationCode() {
+
+    String code;
+
+    do {
+        StringBuilder builder = new StringBuilder();
+
+        for (int i = 0; i < 16; i++) {
+
+            if (i > 0 && i % 4 == 0) {
+                builder.append("-");
+            }
+
+            builder.append(CHARACTERS.charAt(
+                    RANDOM.nextInt(CHARACTERS.length())
+            ));
+        }
+
+        code = builder.toString();
+
+    } while (organizationInvitationRepository.existsByInviteCode(code));
+
+    return code;
+}
 
 }
 

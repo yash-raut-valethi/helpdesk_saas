@@ -31,7 +31,7 @@ public class OrganizationController {
 
     @PostMapping("/create")
     public ResponseEntity<OrganizationResponseDTO> createOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO){
-        OrganizationResponseDTO responseDTO = organizationService.createOrganization(requestDTO.getName(), requestDTO.getSlug(), requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
+        OrganizationResponseDTO responseDTO = organizationService.createOrganization(requestDTO.getName(), requestDTO.getOrganizationIdentifier(), requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
         return ResponseEntity.ok(responseDTO);
     }
 
@@ -45,7 +45,7 @@ public class OrganizationController {
 
     @PostMapping("/verify/action")
     public ResponseEntity<String> verifyAdminCriticalAction(@Valid @RequestBody AdminCriticalActionRequestDTO requestDTO, HttpServletResponse servletResponse){
-        AdminCriticalActionResponseDTO response = organizationService.verifyAdmin(requestDTO.getCurrentUserEmail(), requestDTO.getSlug(), requestDTO.getActionType());
+        AdminCriticalActionResponseDTO response = organizationService.verifyAdmin(requestDTO.getCurrentUserEmail(), requestDTO.getOrganizationIdentifier(), requestDTO.getActionType());
         ResponseCookie adminInitialAccessCookie = ResponseCookie.from("adminInitialAccessToken", response.getFirstAdminToken())
                 .httpOnly(true)
                 .secure(false)
@@ -81,14 +81,14 @@ public class OrganizationController {
 
     @PatchMapping("/update")
     public ResponseEntity<OrganizationResponseDTO> editOrganizationDetails(@Valid @RequestBody OrganizationUpdateRequestDTO requestDTO){
-        OrganizationResponseDTO responseDTO = organizationService.editOrganizationDetails(requestDTO.getName(), requestDTO.getSlug(),  requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
+        OrganizationResponseDTO responseDTO = organizationService.editOrganizationDetails(requestDTO.getName(), requestDTO.getOrganizationIdentifier(),  requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
         return ResponseEntity.ok(responseDTO);
     }
 
 
     @PostMapping("/add/member")
     public ResponseEntity<MemberResponseDTO> addMemberToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
-        MemberResponseDTO responseDTO= organizationService.addMemberToOrganization(adminFinalAccessToken, requestDTO.getEmail());
+        InviteResponseDTO responseDTO= organizationService.inviteAgentToOrganization(adminFinalAccessToken, requestDTO.getEmail());
 
 
     }
@@ -100,7 +100,7 @@ public class OrganizationController {
 
     @PostMapping("/assign/admin")
     public ResponseEntity<MemberResponseDTO> assignNewAdminForOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
-
+        InviteResponseDTO responseDTO = organizationService.inviteNewAdminToOrganization(adminFinalAccessToken, requestDTO.getEmail());
     }
 
 
@@ -110,7 +110,7 @@ public class OrganizationController {
         if (adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        DeletedOrganizationResponseDTO responseDTO = organizationService.deActivateOrganization(adminFinalAccessToken , requestDTO.getSlug());
+        DeletedOrganizationResponseDTO responseDTO = organizationService.deActivateOrganization(adminFinalAccessToken , requestDTO.getOrganizationIdentifier());
         return ResponseEntity.ok(responseDTO);
     }
 

@@ -5,7 +5,7 @@ import lombok.Data;
 @Data
 public class MemberRequestDTO {
     private String email;
-    private String organizationSlug;
+    private String organizationIdentifier;
     private String organizationRole;
     private
 }

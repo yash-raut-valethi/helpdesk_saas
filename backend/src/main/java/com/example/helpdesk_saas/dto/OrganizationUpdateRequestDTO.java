@@ -25,5 +25,5 @@ public class OrganizationUpdateRequestDTO {
     private String logoUrl;
 
     @NotBlank
-    private String slug;
+    private String organizationIdentifier;
 }

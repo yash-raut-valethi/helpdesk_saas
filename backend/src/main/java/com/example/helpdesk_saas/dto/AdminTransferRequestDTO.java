@@ -8,5 +8,5 @@ import lombok.Data;
 public class AdminTransferRequestDTO {
     @Email(message= "User email is invalid")
     private String currentUserEmail;
-    private String slug;
+    private String organizationIdentifier;
 }

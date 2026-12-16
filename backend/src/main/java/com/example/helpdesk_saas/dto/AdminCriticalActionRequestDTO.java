@@ -9,6 +9,6 @@ import lombok.Data;
 public class AdminCriticalActionRequestDTO {
     @Email(message= "User email is invalid")
     private String currentUserEmail;
-    private String slug;
+    private String organizationIdentifier;
     private AdminActionType actionType;
 }

@@ -7,7 +7,7 @@ public class DeletedOrganizationResponseDTO {
 
     private String name;
 
-    private String slug;
+    private String organizationIdentifier;
 
     private String description;
 

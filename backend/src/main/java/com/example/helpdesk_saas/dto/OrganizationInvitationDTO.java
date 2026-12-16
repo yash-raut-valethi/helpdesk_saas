@@ -9,7 +9,7 @@ import java.time.Instant;
 @Data
 public class OrganizationInvitationDTO {
 
-    private String organizationSlug;
+    private String organizationIdentifier;
 
     private String invitedByEmail;
 

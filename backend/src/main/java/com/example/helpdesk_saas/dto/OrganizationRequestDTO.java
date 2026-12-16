@@ -10,7 +10,7 @@ public class OrganizationRequestDTO {
     private String name;
 
     @NotBlank
-    private String slug;
+    private String organizationIdentifier;
 
     private String description;
 
