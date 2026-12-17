@@ -55,6 +55,10 @@ public class Organization extends Basemodel{
 
     @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL,
             orphanRemoval = true)
+    List<OrganizationDepartment> departments;
+
+    @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL,
+            orphanRemoval = true)
     private List<OrganizationMembership> memberships = new ArrayList<>();
 
 

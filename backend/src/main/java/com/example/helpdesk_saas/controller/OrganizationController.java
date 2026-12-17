@@ -31,7 +31,7 @@ public class OrganizationController {
 
     @PostMapping("/create")
     public ResponseEntity<OrganizationResponseDTO> createOrganization(@Valid @RequestBody OrganizationRequestDTO requestDTO){
-        OrganizationResponseDTO responseDTO = organizationService.createOrganization(requestDTO.getName(), requestDTO.getOrganizationIdentifier(), requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getLogoUrl(), requestDTO.getAddress());
+        OrganizationResponseDTO responseDTO = organizationService.createOrganization(requestDTO.getName(), requestDTO.getOrganizationIdentifier(), requestDTO.getDescription(), requestDTO.getContactEmail(), requestDTO.getContactPhone(), requestDTO.getWebsiteUrl(), requestDTO.getAddress(), requestDTO.getLogoUrl(), requestDTO.getDepartments());
         return ResponseEntity.ok(responseDTO);
     }
 
@@ -86,20 +86,28 @@ public class OrganizationController {
     }
 
 
-    @PostMapping("/add/member")
-    public ResponseEntity<MemberResponseDTO> addMemberToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+    @PostMapping("/add/agent")
+    public ResponseEntity<MemberResponseDTO> addAgentToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+        if(adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()){
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         InviteResponseDTO responseDTO= organizationService.inviteAgentToOrganization(adminFinalAccessToken, requestDTO.getEmail());
 
 
     }
 
     @PostMapping("/block/member")
-    public ResponseEntity<MemberResponseDTO> blockMemberFromOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
-
+    public ResponseEntity<MemberResponseDTO> blockAgentFromOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+        if(adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()){
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
     }
 
     @PostMapping("/assign/admin")
     public ResponseEntity<MemberResponseDTO> assignNewAdminForOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+        if(adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()){
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         InviteResponseDTO responseDTO = organizationService.inviteNewAdminToOrganization(adminFinalAccessToken, requestDTO.getEmail());
     }
 

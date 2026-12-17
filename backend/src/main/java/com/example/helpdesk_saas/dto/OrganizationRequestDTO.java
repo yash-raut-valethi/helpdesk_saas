@@ -1,7 +1,10 @@
 package com.example.helpdesk_saas.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
+
+import java.util.List;
 
 @Data
 public class OrganizationRequestDTO {
@@ -25,5 +28,8 @@ public class OrganizationRequestDTO {
     private String logoUrl;
 
     private String creatorEmail;
+
+    @Valid
+    private List<DepartmentRequestDTO> departments;
 
 }

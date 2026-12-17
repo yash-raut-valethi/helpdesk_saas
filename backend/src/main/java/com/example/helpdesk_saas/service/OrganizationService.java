@@ -3,12 +3,10 @@ package com.example.helpdesk_saas.service;
 import com.example.helpdesk_saas.dto.*;
 import com.example.helpdesk_saas.enums.AdminActionType;
 import com.example.helpdesk_saas.enums.InvitationStatus;
+import com.example.helpdesk_saas.enums.OrganizationDepartmentCategory;
 import com.example.helpdesk_saas.enums.OrganizationRole;
 import com.example.helpdesk_saas.exception.*;
-import com.example.helpdesk_saas.models.Organization;
-import com.example.helpdesk_saas.models.OrganizationInvitation;
-import com.example.helpdesk_saas.models.OrganizationMembership;
-import com.example.helpdesk_saas.models.User;
+import com.example.helpdesk_saas.models.*;
 import com.example.helpdesk_saas.repository.OrganizationInvitationRepository;
 import com.example.helpdesk_saas.repository.OrganizationMembershipRepository;
 import com.example.helpdesk_saas.repository.OrganizationRepository;
@@ -68,7 +66,7 @@ public class OrganizationService {
     }
 
     @Transactional
-    public OrganizationResponseDTO createOrganization(String name, String organizationIdentifier, String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl) {
+    public OrganizationResponseDTO createOrganization(String name, String organizationIdentifier, String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl, List<DepartmentRequestDTO> departmentDTOs) {
         User currentUser = getCurrentUserFromSession();
         User creator = userRepository.findByEmailAndIsDeletedFalse(currentUser.getEmail()).orElseThrow(() -> new UserNotFoundException("User is not authorized to perform action"));
         if (organizationRepository.findByNameAndIsDeletedFalse(name).isPresent()) {
@@ -91,16 +89,28 @@ public class OrganizationService {
         organization.setCreatedBy(creator);
         organization.setAdmin(creator);
         organization.setDeleted(false);
-        // create Organization membership for the creator user
+        // creating Organization membership for the creator user
         OrganizationMembership organizationMembership = new OrganizationMembership();
-
         organizationMembership.setMember(creator);
         organizationMembership.setOrganization(organization);
         organizationMembership.setRole(OrganizationRole.ADMIN);
         organization.getMemberships().add(organizationMembership);
 
+
+        //creating and saving departments for the organization
+        List<OrganizationDepartment>  organizationDepartments = new ArrayList<>();
+        for (DepartmentRequestDTO departmentDTO : departmentDTOs) {
+            OrganizationDepartment organizationDepartment = new OrganizationDepartment();
+            organizationDepartment.setOrganization(organization);
+            organizationDepartment.setDepartmentName(departmentDTO.getName());
+            organizationDepartment.setDepartmentDescription(departmentDTO.getDescription());
+            organizationDepartment.setDepartmentCategory(OrganizationDepartmentCategory.valueOf(departmentDTO.getDepartmentCategory()));
+            organizationDepartments.add(organizationDepartment);
+        }
+        organization.setDepartments(organizationDepartments);
         organizationRepository.save(organization);
         organizationMembershipRepository.save(organizationMembership);
+
 
         return EntityDTOMapper.toOrganizationResponseDTO(organization);
     }
@@ -144,7 +154,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
     Organization organization = organizationRepository.findByOrganizationIdentifierAndAdminAndIsDeletedFalse(organizationSlug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
 
-    // below sending an otp email for verification of the current admin's email id (via dedicated util method)
+    // sending an otp email for verification of the current admin's email id (via dedicated util method)
     String subject = "OTP to verify Admin Action";
     String body = "Hello " + organization.getName()+ " Admin ! ,\n\n";
     sendEmailOtpForVerification(currentUser.getEmail(), subject, body);
@@ -244,6 +254,8 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         User newAgent = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException("Invalid or unregistered email id entered."));
+        // creating membership for the new agent
+
 
 
 
@@ -263,8 +275,8 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
             .orElseThrow(() ->
                     new UserNotFoundException("Invalid or unregistered email id entered."));
 
-        if (newAdmin.getId().equals(currentUser.getId())) {
-        throw new IllegalArgumentException("Given account is already an admin");
+        if (newAdmin.getId().equals(currentUser.getId()) || organizationMembershipRepository.findByOrganizationAndMemberAndRoleAndIsDeletedFalse(organization, newAdmin, OrganizationRole.ADMIN).isPresent()) {
+        throw new IllegalArgumentException("Given account is already an admin of the organization");
         }
 
 
@@ -291,7 +303,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         organizationMembershipRepository.save(newAdminCurrentMembership);
 
 
-        // Create invitation for new admin
+        // Creating invitation for new admin
         OrganizationInvitation newAdminInvitation = new OrganizationInvitation();
         String inviteCode= generateInvitationCode();
         newAdminInvitation.setInviteCode(inviteCode);
@@ -304,7 +316,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
         organizationInvitationRepository.save(newAdminInvitation);
 
-        // send email to the new admin's mail id regarding the invitation
+        // sending email to the new admin's mail id regarding the invitation
         /// Future update can add async processing of email sending to avoid failure of invitation creation because of email service down
         try {
             String to = newAdmin.getEmail();
