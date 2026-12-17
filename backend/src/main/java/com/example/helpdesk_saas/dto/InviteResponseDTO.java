@@ -12,7 +12,6 @@ public class InviteResponseDTO
     private String inviteeEmail;
     private LocalDateTime invitedAt;
     private String inviteeName;
-    private String inviteePhone;
     private String inviteStatus;
     private LocalDateTime inviteAcceptedOrRejectedAt;
     private String organizationName;

@@ -241,7 +241,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         }
 
         Organization organization = claims.get("organization",Organization.class);
-        User newMember = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
+        User newAgent = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException("Invalid or unregistered email id entered."));
 
@@ -251,7 +251,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
     @Transactional
-    public void inviteNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
+    public InviteResponseDTO inviteNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
         User currentUser = getCurrentUserFromSession();
         Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
         if(!claims.get("actionType",String.class).equals("ASSIGN_ORG_ADMIN")){
@@ -293,7 +293,8 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
         // Create invitation for new admin
         OrganizationInvitation newAdminInvitation = new OrganizationInvitation();
-        newAdminInvitation.setInviteCode(generateInvitationCode());
+        String inviteCode= generateInvitationCode();
+        newAdminInvitation.setInviteCode(inviteCode);
         newAdminInvitation.setOrganization(organization);
         newAdminInvitation.setRole(OrganizationRole.ADMIN);
         newAdminInvitation.setInvitedBy(currentUser);
@@ -304,6 +305,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         organizationInvitationRepository.save(newAdminInvitation);
 
         // send email to the new admin's mail id regarding the invitation
+        /// Future update can add async processing of email sending to avoid failure of invitation creation because of email service down
         try {
             String to = newAdmin.getEmail();
             String subject = "HelpDesk App: Organization Admin Invitation";
@@ -313,22 +315,19 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         catch(Exception e){
             throw new EmailException("Failed to send e-mail to the user");
         }
-        // create invitation dto
-//        private String inviteCode;
-//        private String inviteeEmail;
-//        private LocalDateTime invitedAt;
-//        private String inviteeName;
-//        private String inviteePhone;
-//        private String inviteStatus;
-//        private LocalDateTime inviteAcceptedOrRejectedAt;
-//        private String organizationName;
-//        private String organizationIdentifier;
-//        private String organizationRole;
-//        private String department = "Not Applicable";
-//
 
         InviteResponseDTO  newAdminInvitationDTO = new InviteResponseDTO();
-        newAdminInvitationDTO.setInviteCode(generateInvitationCode());
+        newAdminInvitationDTO.setInviteCode(inviteCode);
+        newAdminInvitationDTO.setInviteeEmail(newAdmin.getEmail());
+        newAdminInvitationDTO.setInviteeName(newAdmin.getName());
+        newAdminInvitationDTO.setInviteStatus(InvitationStatus.ACTIVE.toString());
+        newAdminInvitationDTO.setInvitedAt(LocalDateTime.now());
+        newAdminInvitationDTO.setOrganizationIdentifier(organization.getOrganizationIdentifier());
+        newAdminInvitationDTO.setOrganizationName(organization.getName());
+        newAdminInvitationDTO.setOrganizationRole(OrganizationRole.ADMIN.toString());
+        newAdminInvitationDTO.setInviteAcceptedOrRejectedAt(null);
+        return newAdminInvitationDTO;
+
     }
 
 
