@@ -254,7 +254,14 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         User newAgent = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException("Invalid or unregistered email id entered."));
-        // creating membership for the new agent
+        // creating invitation for the new agent
+        String invitationCode = generateInvitationCode();
+        OrganizationInvitation newAgentInvitation = new OrganizationInvitation();
+        newAgentInvitation.setOrganization(organization);
+        newAgentInvitation.setInviteCode(invitationCode);
+        newAgentInvitation.setInvitedBy(currentUser);
+
+
 
 
 
