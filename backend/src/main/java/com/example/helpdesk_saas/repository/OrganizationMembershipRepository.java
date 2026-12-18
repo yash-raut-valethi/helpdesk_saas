@@ -12,5 +12,7 @@ import java.util.Optional;
 
 public interface OrganizationMembershipRepository extends JpaRepository<OrganizationMembership,Long>
 {
-    Optional<OrganizationMembership> findByOrganizationAndMemberAndRoleAndIsDeletedFalse(Organization organization, User newAdmin, OrganizationRole role);
+//    Optional<OrganizationMembership> findByOrganizationAndMemberAndRoleAndIsDeletedFalse(Organization organization, User newAdmin, OrganizationRole role);
+
+    Optional<OrganizationMembership> findByOrganization_OrganizationIdentifierAndMemberAndRoleAndIsDeletedFalse(String organizationIdentifier, User member, OrganizationRole role);
 }

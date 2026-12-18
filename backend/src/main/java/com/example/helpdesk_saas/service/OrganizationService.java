@@ -73,7 +73,7 @@ public class OrganizationService {
             throw new OrganizationAlreadyExistException("Organization with this name already exists");
         }
         if (organizationRepository.findByOrganizationIdentifierAndIsDeletedFalse(organizationIdentifier).isPresent()) {
-            throw new OrganizationAlreadyExistException("Organization with this slug already exists");
+            throw new OrganizationAlreadyExistException("Organization with this identifier already exists");
         }
 
         Organization organization = new Organization();
@@ -168,7 +168,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
 
-    public String generateInitialAdminAccessToken(String currentUserEmail, String organizationSlug, AdminActionType actionType){
+    public String generateInitialAdminAccessToken(String currentUserEmail, String organizationIdentifier, AdminActionType actionType){
         Instant now = Instant.now();
         SecretKey key = Keys.hmacShaKeyFor(
                 Decoders.BASE64.decode(jwtSecret)
@@ -180,7 +180,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
                 .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
 
                 .claim("email", currentUserEmail)
-                .claim("organization", organizationSlug)
+                .claim("organizationIdentifier", organizationIdentifier)
                 .claim("actionType", actionType.name())
                 .claim("verificationStatus", "UNVERIFIED")
                 .claim("purpose", "INITIAL_ADMIN_VERIFICATION")
@@ -232,7 +232,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
                 .expiration(Date.from(now.plus(5, ChronoUnit.MINUTES)))
 
                 .claim("email", currentUserEmail)
-                .claim("organization", claims.get("organization",String.class))
+                .claim("organizationIdentifier", claims.get("organizationIdentifier",String.class))
                 .claim("actionType", claims.get("actionType",String.class))
                 .claim("verificationStatus", "VERIFIED")
                 .claim("purpose", "FINAL_ADMIN_VERIFICATION")
@@ -243,9 +243,12 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
     @Transactional
-    public MemberResponseDTO inviteAgentToOrganization(String finalAdminAccessToken, String memberEmail){
+    public InviteResponseDTO inviteAgentToOrganization(String finalAdminAccessToken, String memberEmail, String department){
         User currentUser = getCurrentUserFromSession();
         Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
+        if(!organizationMembershipRepository.findByOrganization_OrganizationIdentifierAndMemberAndRoleAndIsDeletedFalse(claims.get("organizationIdentifier",String.class), currentUser, OrganizationRole.ADMIN).isPresent()){
+            throw new UnAuthorizedAccessException("User unauthorized to perform this action");
+        }
         if(!claims.get("actionType",String.class).equals("ADD_NEW_MEMBER")){
             throw new IllegalStateException("Invalid action type detected");
         }
@@ -260,6 +263,12 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         newAgentInvitation.setOrganization(organization);
         newAgentInvitation.setInviteCode(invitationCode);
         newAgentInvitation.setInvitedBy(currentUser);
+        newAgentInvitation.setStatus(InvitationStatus.ACTIVE);
+        newAgentInvitation.setInvitedUser(newAgent);
+        newAgentInvitation.setExpiresAt(Instant.now().plus(48, ChronoUnit.HOURS));
+        newAgentInvitation.setRole(OrganizationRole.AGENT);
+        OrganizationDepartment newAgentDepartment = organizationDepartmentRepository.findByDepartmentNameAndIsDeletedFalse(department);
+        newAgentInvitation.setDepartment();
 
 
 
@@ -273,11 +282,15 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     public InviteResponseDTO inviteNewAdminToOrganization(String finalAdminAccessToken, String newAdminEmail){
         User currentUser = getCurrentUserFromSession();
         Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
+        //checking current user is an admin of organization
+        if(!organizationMembershipRepository.findByOrganization_OrganizationIdentifierAndMemberAndRoleAndIsDeletedFalse(claims.get("organizationIdentifier",String.class), currentUser, OrganizationRole.ADMIN).isPresent()){
+            throw new UnAuthorizedAccessException("User unauthorized to perform this action");
+        }
         if(!claims.get("actionType",String.class).equals("ASSIGN_ORG_ADMIN")){
             throw new IllegalStateException("Invalid action type detected");
         }
 
-        Organization organization = claims.get("organization",Organization.class);
+        Organization organization = claims.get("organizationIdentifier",String.class);
         User newAdmin = userRepository.findByEmailAndIsDeletedFalse(newAdminEmail)
             .orElseThrow(() ->
                     new UserNotFoundException("Invalid or unregistered email id entered."));

@@ -7,5 +7,5 @@ public class MemberRequestDTO {
     private String email;
     private String organizationIdentifier;
     private String organizationRole;
-    private
+    private String department;
 }

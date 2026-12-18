@@ -18,4 +18,6 @@ public class OrganizationDepartment extends Basemodel {
 
     private OrganizationDepartmentCategory  departmentCategory;
 
+    private boolean isDeleted= false;
+
 }

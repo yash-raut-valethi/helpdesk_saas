@@ -87,11 +87,11 @@ public class OrganizationController {
 
 
     @PostMapping("/add/agent")
-    public ResponseEntity<MemberResponseDTO> addAgentToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+    public ResponseEntity<InviteResponseDTO> addAgentToOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
         if(adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()){
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        InviteResponseDTO responseDTO= organizationService.inviteAgentToOrganization(adminFinalAccessToken, requestDTO.getEmail());
+        InviteResponseDTO responseDTO= organizationService.inviteAgentToOrganization(adminFinalAccessToken, requestDTO.getEmail().trim(), requestDTO.getDepartment().trim());
 
 
     }
