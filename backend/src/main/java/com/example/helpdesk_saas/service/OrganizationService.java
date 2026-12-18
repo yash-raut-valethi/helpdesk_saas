@@ -7,10 +7,7 @@ import com.example.helpdesk_saas.enums.OrganizationDepartmentCategory;
 import com.example.helpdesk_saas.enums.OrganizationRole;
 import com.example.helpdesk_saas.exception.*;
 import com.example.helpdesk_saas.models.*;
-import com.example.helpdesk_saas.repository.OrganizationInvitationRepository;
-import com.example.helpdesk_saas.repository.OrganizationMembershipRepository;
-import com.example.helpdesk_saas.repository.OrganizationRepository;
-import com.example.helpdesk_saas.repository.UserRepository;
+import com.example.helpdesk_saas.repository.*;
 import com.example.helpdesk_saas.util.EmailUtil;
 import com.example.helpdesk_saas.util.EntityDTOMapper;
 import io.jsonwebtoken.Claims;
@@ -26,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.SecretKey;
+import java.security.InvalidParameterException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -45,6 +43,7 @@ public class OrganizationService {
     private final UserRepository userRepository;
     private final OrganizationMembershipRepository organizationMembershipRepository;
     private final OrganizationInvitationRepository organizationInvitationRepository;
+    private final OrganizationDepartmentRepository organizationDepartmentRepository;
     private final MailService mailService;
     private final RedisTemplate<String,String> redisTemplate;
     @Value("${JWT_SECRET}")
@@ -56,10 +55,11 @@ public class OrganizationService {
 
 
 
-    public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationInvitationRepository organizationInvitationRepository, OrganizationMembershipRepository organizationMembershipRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
+    public OrganizationService(OrganizationRepository organizationRepository, UserRepository userRepository, OrganizationInvitationRepository organizationInvitationRepository, OrganizationMembershipRepository organizationMembershipRepository, OrganizationDepartmentRepository organizationDepartmentRepository, MailService mailService, RedisTemplate<String,String> redisTemplate) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.organizationMembershipRepository = organizationMembershipRepository;
+        this.organizationDepartmentRepository = organizationDepartmentRepository;
         this.mailService = mailService;
         this.redisTemplate = redisTemplate;
         this.organizationInvitationRepository = organizationInvitationRepository;
@@ -243,15 +243,16 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
 
 
     @Transactional
-    public InviteResponseDTO inviteAgentToOrganization(String finalAdminAccessToken, String memberEmail, String department){
+    public InviteResponseDTO inviteAgentToOrganization(String finalAdminAccessToken, String memberEmail, String departmentName){
         User currentUser = getCurrentUserFromSession();
         Claims claims = verifyFinalAdminAccessToken(finalAdminAccessToken, currentUser.getEmail());
         if(!organizationMembershipRepository.findByOrganization_OrganizationIdentifierAndMemberAndRoleAndIsDeletedFalse(claims.get("organizationIdentifier",String.class), currentUser, OrganizationRole.ADMIN).isPresent()){
             throw new UnAuthorizedAccessException("User unauthorized to perform this action");
         }
-        if(!claims.get("actionType",String.class).equals("ADD_NEW_MEMBER")){
+        if(!claims.get("actionType",String.class).equals("ADD_ORG_AGENT")){
             throw new IllegalStateException("Invalid action type detected");
         }
+
 
         Organization organization = claims.get("organization",Organization.class);
         User newAgent = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
@@ -267,13 +268,10 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         newAgentInvitation.setInvitedUser(newAgent);
         newAgentInvitation.setExpiresAt(Instant.now().plus(48, ChronoUnit.HOURS));
         newAgentInvitation.setRole(OrganizationRole.AGENT);
-        OrganizationDepartment newAgentDepartment = organizationDepartmentRepository.findByDepartmentNameAndIsDeletedFalse(department);
-        newAgentInvitation.setDepartment();
-
-
-
-
-
+        OrganizationDepartment newAgentDepartment = organizationDepartmentRepository.findByDepartmentNameAndIsDeletedFalse(departmentName).orElseThrow(() -> new InvalidParameterException("Invalid department name entered."));
+        newAgentInvitation.setDepartment(newAgentDepartment);
+        organizationInvitationRepository.save(newAgentInvitation);
+        return
 
     }
 
