@@ -254,7 +254,8 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         }
 
 
-        Organization organization = claims.get("organization",Organization.class);
+        String organizationIdentifier = claims.get("organizationIdentifier",String.class);
+        Organization organization= organizationRepository.findByOrganizationIdentifierAndIsDeletedFalse(organizationIdentifier).orElseThrow(()->new InvalidParameterException("Given Organization does not exist"));
         User newAgent = userRepository.findByEmailAndIsDeletedFalse(memberEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException("Invalid or unregistered email id entered."));
@@ -298,8 +299,6 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         throw new IllegalArgumentException("Given account is already an admin of the organization");
         }
 
-
-
         List<OrganizationMembership> memberships = organization.getMemberships();
 
         OrganizationMembership currentAdminMembership = memberships.stream()
@@ -321,7 +320,6 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         newAdminCurrentMembership.setDeleted(true);
 
         organizationMembershipRepository.save(newAdminCurrentMembership);
-
 
         // Creating invitation for new admin
         OrganizationInvitation newAdminInvitation = new OrganizationInvitation();
