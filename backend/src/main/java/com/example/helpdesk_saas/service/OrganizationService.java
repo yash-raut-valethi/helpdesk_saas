@@ -373,7 +373,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
     }
 
 
-    @Transactional
+    @Transactional //todo Pending accessToken check before continuing the process
     public DeletedOrganizationResponseDTO deActivateOrganization(String adminAccessToken, String slug){
         User currentUser = getCurrentUserFromSession();
         Organization organization = organizationRepository.findByOrganizationIdentifierAndAdminsAndIsDeletedFalse(slug, currentUser).orElseThrow(()-> new OrganizationNotFoundException("Organization not found Or User is not an Admin"));
