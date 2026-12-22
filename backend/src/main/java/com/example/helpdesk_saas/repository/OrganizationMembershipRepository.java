@@ -14,5 +14,6 @@ public interface OrganizationMembershipRepository extends JpaRepository<Organiza
 {
 //    Optional<OrganizationMembership> findByOrganizationAndMemberAndRoleAndIsDeletedFalse(Organization organization, User newAdmin, OrganizationRole role);
 
+
     Optional<OrganizationMembership> findByOrganization_OrganizationIdentifierAndMemberAndRoleAndIsDeletedFalse(String organizationIdentifier, User member, OrganizationRole role);
 }

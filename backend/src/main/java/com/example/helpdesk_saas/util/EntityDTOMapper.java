@@ -1,5 +1,6 @@
 package com.example.helpdesk_saas.util;
 
+import com.example.helpdesk_saas.dto.InviteResponseDTO;
 import com.example.helpdesk_saas.dto.OrganizationInvitationDTO;
 import com.example.helpdesk_saas.dto.OrganizationResponseDTO;
 import com.example.helpdesk_saas.models.Organization;
@@ -12,7 +13,7 @@ public class EntityDTOMapper {
         OrganizationResponseDTO responseDTO = new OrganizationResponseDTO();
 
         responseDTO.setName(organization.getName());
-        responseDTO.setSlug(organization.getSlug());
+        responseDTO.setOrganizationIdentifier(organization.getOrganizationIdentifier());
         responseDTO.setDescription(organization.getDescription());
         responseDTO.setContactEmail(organization.getContactEmail());
         responseDTO.setContactPhone(organization.getContactPhone());
@@ -33,6 +34,22 @@ public class EntityDTOMapper {
 
 
 
+        return responseDTO;
+    }
+
+    public static InviteResponseDTO toInviteResponseDTO(OrganizationInvitation invitation){
+        InviteResponseDTO responseDTO = new InviteResponseDTO();
+        responseDTO.setInviteCode(invitation.getInviteCode());
+        responseDTO.setInviteAcceptedOrRejectedAt(invitation.getAcceptedOrRejectedAt());
+        responseDTO.setOrganizationRole(invitation.getRole().toString());
+        responseDTO.setOrganizationIdentifier(invitation.getOrganization().getOrganizationIdentifier());
+        responseDTO.setOrganizationName(invitation.getOrganization().getName());
+        responseDTO.setInviteStatus(invitation.getStatus().toString());
+        responseDTO.setInvitedAt(invitation.getInvitedAt());
+        responseDTO.setInviteeName(invitation.getInvitedBy().getName());
+        responseDTO.setInviteeEmail(invitation.getInvitedUser().getEmail());
+        responseDTO.setDepartment(invitation.getDepartment().getDepartmentName());
+        responseDTO.setDepartmentCategory(invitation.getDepartment().getDepartmentCategory().toString());
         return responseDTO;
     }
 }

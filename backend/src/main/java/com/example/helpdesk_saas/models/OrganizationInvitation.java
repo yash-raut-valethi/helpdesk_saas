@@ -20,6 +20,7 @@ public class OrganizationInvitation extends Basemodel {
     @JoinColumn(name = "organization_id", nullable = false)
     private Organization organization;
 
+    private Instant invitedAt;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "invited_by", nullable = false)
     private User invitedBy;

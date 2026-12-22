@@ -13,9 +13,7 @@ public interface OrganizationRepository  extends JpaRepository<Organization, Lon
 
     Optional<Organization> findByNameAndIsDeletedFalse(String name);
 
-    Optional<Organization> findByOrganizationIdentifierAndAdmin(String organizationIdentifier, User admin);
-
-    Optional<Organization> findByOrganizationIdentifierAndAdminAndIsDeletedFalse(String organizationIdentifier, User admin);
+    Optional<Organization> findByOrganizationIdentifierAndAdminsAndIsDeletedFalse(String organizationIdentifier, User admin);
 
     Optional<Organization> findByOrganizationIdentifierAndIsDeletedFalse(String organizationIdentifier);
 

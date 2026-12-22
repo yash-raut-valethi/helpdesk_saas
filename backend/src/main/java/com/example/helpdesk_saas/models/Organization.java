@@ -43,9 +43,13 @@ public class Organization extends Basemodel{
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "org_admin", nullable = false)
-    private User admin;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "organization_admins",
+            joinColumns = @JoinColumn(name = "organization_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id")
+    )
+    private List<User> admins = new ArrayList<>();
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
