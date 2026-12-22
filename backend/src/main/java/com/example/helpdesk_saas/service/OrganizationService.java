@@ -26,7 +26,6 @@ import javax.crypto.SecretKey;
 import java.security.InvalidParameterException;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -68,7 +67,7 @@ public class OrganizationService {
     @Transactional
     public OrganizationResponseDTO createOrganization(String name, String organizationIdentifier, String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl, List<DepartmentRequestDTO> departmentDTOs) {
         User currentUser = getCurrentUserFromSession();
-        User creator = userRepository.findByEmailAndIsDeletedFalse(currentUser.getEmail()).orElseThrow(() -> new UserNotFoundException("User is not authorized to perform action"));
+        User creator = userRepository.findByEmailAndIsDeletedFalse(currentUser.getEmail()).orElseThrow(() -> new UserNotFoundException("User not found in database. Please register again."));
         if (organizationRepository.findByNameAndIsDeletedFalse(name).isPresent()) {
             throw new OrganizationAlreadyExistException("Organization with this name already exists");
         }
@@ -116,7 +115,7 @@ public class OrganizationService {
     }
 
 
-    @Transactional
+    @Transactional //todo future update should ask for admin otp verification for this api
     public OrganizationResponseDTO editOrganizationDetails(String name, String slug,  String description, String contactEmail, String contactPhone, String websiteUrl, String address, String logoUrl){
         User currentUser = getCurrentUserFromSession();
         Organization organization = organizationRepository.findByOrganizationIdentifierAndAdminsAndIsDeletedFalse(slug, currentUser).orElseThrow(() -> new OrganizationNotFoundException("Organization not found Or User is not authorized to perform this action"));
@@ -335,7 +334,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         organizationInvitationRepository.save(newAdminInvitation);
 
         // sending email to the new admin's mail id regarding the invitation
-        /// Future update can add async processing of email sending to avoid failure of invitation creation because of email service down
+        // todo Future update can add async processing of email sending to avoid failure of invitation creation because of email service down
         try {
             String to = newAdmin.getEmail();
             String subject = "HelpDesk App: Organization Admin Invitation";
