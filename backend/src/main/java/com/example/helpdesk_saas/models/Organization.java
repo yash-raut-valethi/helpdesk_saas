@@ -51,6 +51,13 @@ public class Organization extends Basemodel{
     )
     private List<User> admins = new ArrayList<>();
 
+    @OneToMany(
+            mappedBy = "organization",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<OrganizationInvitation> invitations = new ArrayList<>();
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 

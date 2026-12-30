@@ -1,945 +1,1393 @@
-<div class="home-page">
+<div class="dashboard-container">
 
   <!-- SIDEBAR -->
-  <aside class="sidebar" [class.sidebar-open]="isSidebarOpen">
+  <aside class="dashboard-sidebar" [class.sidebar-open]="isSidebarOpen">
 
     <div class="sidebar-brand">
-      <div class="brand-symbol">
-        <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 5h16v11H9l-5 4V5Z"/>
-          <path d="M8 9h8M8 13h5"/>
-        </svg>
-      </div>
-
-      <span>HelpDesk<span class="brand-dot">.</span></span>
-
-      <button type="button" class="sidebar-close"
-              (click)="isSidebarOpen = false"
-              aria-label="Close navigation">×</button>
-    </div>
-
-    <!-- ORGANIZATION SWITCHER -->
-    <div class="organization-switcher">
-
-      <div class="organization-switcher-heading">
-        <span class="workspace-caption">YOUR ORGANIZATIONS</span>
-
-        <button type="button"
-                class="add-organization-button"
-                aria-label="Create organization"
-                title="Create organization"
-                (click)="openOrganizationForm()">
-          +
-        </button>
-      </div>
-
-      <div *ngIf="isLoadingOrganizations"
-           class="organization-list-status">
-        <span class="loading-spinner"></span>
-        Loading organizations...
-      </div>
-
-      <div *ngIf="!isLoadingOrganizations && organizationsError"
-           class="organization-list-error">
-        <p>{{ organizationsError }}</p>
-        <button type="button"
-                (click)="retryLoadOrganizations()">
-          Try again
-        </button>
-      </div>
-
-      <div *ngIf="
-        !isLoadingOrganizations &&
-        !organizationsError &&
-        organizations.length === 0
-      " class="organization-list-empty">
-        <div class="organization-empty-icon">+</div>
-        <p>No organizations yet</p>
-        <small>Create an organization to get started.</small>
-
-        <button type="button"
-                (click)="openOrganizationForm()">
-          Create organization
-        </button>
-      </div>
-
-      <div *ngIf="organizations.length > 0"
-           class="organization-switcher-list">
-
-        <button
-          *ngFor="let organization of organizations; trackBy: trackByOrganization"
-          type="button"
-          class="organization-switcher-item"
-          [class.selected]="isSelectedOrganization(organization)"
-          [attr.aria-current]="isSelectedOrganization(organization) ? 'true' : null"
-          (click)="selectOrganization(organization)"
-        >
-          <span class="organization-switcher-avatar">
-            {{ organizationInitial(organization) }}
-          </span>
-
-          <span class="organization-switcher-details">
-            <strong>{{ organization.name || 'Unnamed organization' }}</strong>
-            <small>
-              {{ getOrganizationRoleLabel(organization.role) }}
-            </small>
-          </span>
-
-          <span *ngIf="isSelectedOrganization(organization)"
-                class="organization-selected-indicator"
-                aria-label="Selected organization">
-            ✓
-          </span>
-        </button>
+      <div class="brand-icon">H</div>
+      <div class="brand-text">
+        <strong>HelpDesk</strong>
+        <span>WORKSPACE</span>
       </div>
     </div>
 
-    <div class="sidebar-label">GENERAL</div>
+    <!-- ORGANIZATION SELECTOR -->
+    <div class="sidebar-organization">
+      <span class="sidebar-label">CURRENT WORKSPACE</span>
 
-    <nav class="side-nav" aria-label="Main navigation">
+      <button
+        type="button"
+        class="organization-selector"
+        (click)="activeSection = 'organizations'; isSidebarOpen = false"
+      >
+        <span class="organization-avatar">
+          {{ selectedOrganization
+              ? organizationInitial(selectedOrganization)
+              : 'O' }}
+        </span>
+
+        <span class="organization-selector-info">
+          <strong>
+            {{ selectedOrganization?.name || 'Select organization' }}
+          </strong>
+          <small>{{ activeOrganizationRole }}</small>
+        </span>
+
+        <span class="selector-arrow">⌄</span>
+      </button>
+    </div>
+
+    <!-- GENERAL NAVIGATION -->
+    <nav class="sidebar-navigation">
+
+      <span class="sidebar-label">WORKSPACE</span>
+
       <button
         *ngFor="let item of generalNavigation"
         type="button"
-        class="nav-link"
+        class="navigation-item"
         [class.active]="activeSection === item.id"
         (click)="selectSection(item.id)"
       >
-        <span class="nav-icon">{{ item.icon }}</span>
+        <span class="navigation-icon">{{ item.icon }}</span>
         <span>{{ item.label }}</span>
-        <span *ngIf="item.id !== 'overview'" class="soon-dot"></span>
       </button>
-    </nav>
 
-    <div class="sidebar-label admin-label">MANAGEMENT</div>
+      <span class="sidebar-label management-label">MANAGEMENT</span>
 
-    <nav class="side-nav" aria-label="Management navigation">
       <button
         *ngFor="let item of managementNavigation"
         type="button"
-        class="nav-link"
+        class="navigation-item"
         [class.active]="activeSection === item.id"
         (click)="selectSection(item.id)"
       >
-        <span class="nav-icon">{{ item.icon }}</span>
+        <span class="navigation-icon">{{ item.icon }}</span>
         <span>{{ item.label }}</span>
-        <span *ngIf="item.id !== 'organizations'" class="soon-dot"></span>
       </button>
+
     </nav>
 
-    <div class="sidebar-bottom">
-      <div class="sidebar-help">
-        <strong>Build your support workspace</strong>
-        <p>
-          Start with an organization, then invite your team
-          and manage tickets.
-        </p>
-        <span>Setup in progress</span>
-      </div>
-
+    <div class="sidebar-footer">
       <div class="sidebar-user">
-        <div class="profile-avatar">{{ userInitial }}</div>
-        <div>
+        <div class="user-avatar">{{ userInitial }}</div>
+
+        <div class="sidebar-user-info">
           <strong>{{ userName }}</strong>
-          <small>{{ userEmail || 'Signed in' }}</small>
+          <small>{{ userEmail }}</small>
         </div>
       </div>
+
+      <button
+        type="button"
+        class="sidebar-logout"
+        [disabled]="isLoggingOut"
+        (click)="logout()"
+        title="Sign out"
+      >
+        {{ isLoggingOut ? 'Signing out...' : '↗' }}
+      </button>
     </div>
+
   </aside>
 
+  <!-- MOBILE SIDEBAR BACKDROP -->
   <div
     *ngIf="isSidebarOpen"
-    class="mobile-scrim"
+    class="sidebar-backdrop"
     (click)="isSidebarOpen = false"
   ></div>
 
-  <!-- MAIN APPLICATION -->
-  <div class="main-shell">
+  <!-- MAIN CONTENT -->
+  <main class="dashboard-main">
 
-    <header class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="mobile-menu"
-                aria-label="Open navigation"
-                (click)="isSidebarOpen = true">☰</button>
+    <!-- TOP HEADER -->
+    <header class="dashboard-header">
 
-        <span class="breadcrumb">Workspace</span>
-        <span class="breadcrumb-separator">/</span>
-        <strong>{{ sectionTitle }}</strong>
+      <div class="header-left">
+        <button
+          type="button"
+          class="mobile-menu-button"
+          (click)="isSidebarOpen = !isSidebarOpen"
+          aria-label="Toggle navigation"
+        >
+          ☰
+        </button>
+
+        <div>
+          <div class="breadcrumb">
+            <span>Workspace</span>
+            <span class="breadcrumb-divider">/</span>
+            <strong>{{ sectionTitle }}</strong>
+          </div>
+
+          <p class="header-description">
+            {{ sectionDescription }}
+          </p>
+        </div>
       </div>
 
-      <div class="topbar-right">
-        <span class="topbar-status">
-          <span class="status-indicator"></span>
-          HelpDesk workspace
-        </span>
+      <div class="header-actions">
 
-        <div class="profile-wrapper">
+        <button
+          type="button"
+          class="header-create-button"
+          (click)="openOrganizationForm()"
+        >
+          <span>＋</span>
+          Create organization
+        </button>
+
+        <div class="profile-menu-container">
+
           <button
             type="button"
-            class="profile-button"
+            class="header-profile-button"
             (click)="toggleProfile()"
-            [attr.aria-expanded]="isProfileOpen"
+            aria-label="Open profile menu"
           >
-            <span class="profile-avatar">{{ userInitial }}</span>
-            <span class="profile-name">{{ userName }}</span>
+            <span class="user-avatar">{{ userInitial }}</span>
             <span class="profile-arrow">⌄</span>
           </button>
 
-          <div *ngIf="isProfileOpen" class="profile-menu">
-            <div class="profile-info">
-              <div class="profile-avatar large">{{ userInitial }}</div>
+          <div
+            *ngIf="isProfileOpen"
+            class="profile-dropdown"
+          >
+            <div class="profile-dropdown-user">
+              <div class="user-avatar">{{ userInitial }}</div>
+
               <div>
                 <strong>{{ userName }}</strong>
-                <span>{{ userEmail }}</span>
+                <small>{{ userEmail }}</small>
               </div>
             </div>
 
-            <div class="menu-divider"></div>
+            <div class="profile-dropdown-divider"></div>
 
-            <button type="button" class="view-profile-button"
-                    (click)="viewProfile()">
-              View profile
+            <button
+              type="button"
+              (click)="viewProfile()"
+            >
+              <span>♙</span>
+              My profile
             </button>
 
-            <button type="button" class="logout-button"
-                    (click)="logout()"
-                    [disabled]="isLoggingOut">
+            <button
+              type="button"
+              (click)="startPasswordReset()"
+            >
+              <span>♧</span>
+              Change password
+            </button>
+
+            <div class="profile-dropdown-divider"></div>
+
+            <button
+              type="button"
+              class="dropdown-logout"
+              [disabled]="isLoggingOut"
+              (click)="logout()"
+            >
+              <span>↗</span>
               {{ isLoggingOut ? 'Signing out...' : 'Sign out' }}
             </button>
-
-            <p *ngIf="logoutError" class="logout-error" role="alert">
-              {{ logoutError }}
-            </p>
           </div>
+
         </div>
       </div>
     </header>
 
-    <main class="dashboard-content">
+    <!-- PAGE CONTENT -->
+    <div class="dashboard-content">
 
       <!-- OVERVIEW -->
-      <ng-container *ngIf="activeSection === 'overview'">
+      <section *ngIf="activeSection === 'overview'">
 
-        <div class="page-heading">
+        <div class="welcome-section">
           <div>
-            <div class="eyebrow">HELPDESK / OVERVIEW</div>
-            <h1>Welcome back, {{ userName }} <span class="wave">✳</span></h1>
-            <p>Here's your support workspace at a glance.</p>
+            <span class="eyebrow">WORKSPACE OVERVIEW</span>
+
+            <h1>
+              Welcome back, {{ userName }}
+            </h1>
+
+            <p>
+              Here's an overview of your HelpDesk workspace.
+            </p>
           </div>
 
-          <button type="button" class="primary-action"
-                  (click)="selectedOrganization
-                    ? selectSection('tickets')
-                    : openOrganizationForm()">
-            {{ selectedOrganization ? 'View tickets' : 'Create organization' }}
-            <span>→</span>
+          <button
+            type="button"
+            class="primary-button"
+            (click)="openOrganizationForm()"
+          >
+            + New organization
           </button>
         </div>
 
-        <section *ngIf="!selectedOrganization" class="onboarding-banner">
-          <div class="onboarding-icon">✦</div>
+        <!-- NO ORGANIZATION STATE -->
+        <div
+          *ngIf="!isLoadingOrganizations && !hasOrganizations"
+          class="empty-state-card"
+        >
+          <div class="empty-state-icon">▧</div>
 
-          <div>
-            <span class="banner-tag">GETTING STARTED</span>
-            <h2>Create your first organization</h2>
-            <p>
-              Set up your organization's support workspace.
-              You will become its initial administrator.
-            </p>
+          <h2>Welcome to HelpDesk</h2>
 
-            <button type="button" class="banner-action"
-                    (click)="openOrganizationForm()">
-              Create Organization →
-            </button>
-          </div>
+          <p>
+            You haven't joined or created an organization yet.
+            Create your first organization to get started.
+          </p>
 
-          <div class="banner-decoration" aria-hidden="true">◎</div>
-        </section>
-
-        <section *ngIf="selectedOrganization"
-                 class="active-workspace-banner">
-          <div class="workspace-banner-avatar">
-            {{ organizationInitial(selectedOrganization) }}
-          </div>
-
-          <div>
-            <span class="banner-tag">CURRENT WORKSPACE</span>
-            <h2>{{ selectedOrganization.name }}</h2>
-            <p>
-              Your role:
-              <strong>{{ activeOrganizationRole }}</strong>
-            </p>
-          </div>
-
-          <button type="button" class="outline-button"
-                  (click)="selectSection('organizations')">
-            View organizations
+          <button
+            type="button"
+            class="primary-button"
+            (click)="openOrganizationForm()"
+          >
+            Create your organization
           </button>
-        </section>
-
-        <div class="section-heading">
-          <div>
-            <h2>Ticket overview</h2>
-            <p>
-              Organization-scoped support metrics will appear here
-              once the ticket APIs are connected.
-            </p>
-          </div>
-          <span class="data-label">Awaiting ticket data</span>
         </div>
 
-        <div class="metric-grid">
-          <article class="metric-card" *ngFor="let metric of metrics">
-            <div class="metric-top">
-              <span class="metric-icon" [ngClass]="metric.tone">
-                {{ metric.icon }}
-              </span>
-              <span class="metric-label">{{ metric.label }}</span>
+        <!-- LOADING -->
+        <div
+          *ngIf="isLoadingOrganizations"
+          class="loading-state"
+        >
+          Loading your organizations...
+        </div>
+
+        <!-- ORGANIZATION ERROR -->
+        <div
+          *ngIf="organizationsError"
+          class="error-state"
+          role="alert"
+        >
+          <span>{{ organizationsError }}</span>
+
+          <button
+            type="button"
+            (click)="retryLoadOrganizations()"
+          >
+            Retry
+          </button>
+        </div>
+
+        <!-- METRICS -->
+        <div
+          *ngIf="hasOrganizations"
+          class="metrics-grid"
+        >
+          <article
+            *ngFor="let metric of metrics"
+            class="metric-card"
+          >
+            <div
+              class="metric-icon"
+              [ngClass]="'metric-' + metric.tone"
+            >
+              {{ metric.icon }}
             </div>
 
-            <div class="metric-value">—</div>
-            <p>{{ metric.description }}</p>
+            <div class="metric-information">
+              <span>{{ metric.label }}</span>
+              <strong>—</strong>
+              <small>{{ metric.description }}</small>
+            </div>
+
+            <span class="metric-coming-soon">
+              API pending
+            </span>
           </article>
         </div>
 
-        <div class="dashboard-grid">
+        <!-- OVERVIEW LOWER SECTION -->
+        <div
+          *ngIf="hasOrganizations"
+          class="overview-grid"
+        >
 
-          <section class="panel recent-panel">
+          <section class="dashboard-panel">
             <div class="panel-heading">
               <div>
-                <h2>Recent tickets</h2>
-                <p>Track and manage support requests in one place.</p>
-              </div>
-              <span class="subtle-pill">Not connected</span>
-            </div>
-
-            <div class="empty-state">
-              <div class="empty-icon">▤</div>
-              <h3>No ticket data available</h3>
-              <p>
-                When ticket APIs are implemented, recent tickets,
-                priorities, assignees and statuses will appear here.
-              </p>
-
-              <button type="button" class="outline-button"
-                      (click)="selectSection('tickets')">
-                Explore tickets →
-              </button>
-            </div>
-          </section>
-
-          <section class="panel quick-panel">
-            <div class="panel-heading">
-              <div>
-                <h2>Workspace setup</h2>
-                <p>Your HelpDesk rollout checklist</p>
-              </div>
-            </div>
-
-            <div class="setup-step"
-                 *ngFor="let step of setupSteps; let i = index">
-              <div class="step-number"
-                   [class.step-complete]="i === 0 && !!selectedOrganization">
-                {{ i === 0 && selectedOrganization ? '✓' : i + 1 }}
-              </div>
-
-              <div>
-                <strong>{{ step.title }}</strong>
-                <p>{{ step.description }}</p>
-              </div>
-            </div>
-
-            <button type="button" class="outline-button setup-action"
-                    (click)="selectedOrganization
-                      ? selectSection('organizations')
-                      : openOrganizationForm()">
-              {{ selectedOrganization ? 'Manage workspace' : 'Get started' }} →
-            </button>
-          </section>
-        </div>
-      </ng-container>
-
-      <!-- ORGANIZATIONS -->
-      <ng-container *ngIf="activeSection === 'organizations'">
-
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">HELPDESK / ORGANIZATIONS</div>
-            <h1>Organizations</h1>
-            <p>Create and manage your support workspaces.</p>
-          </div>
-
-          <button type="button" class="primary-action"
-                  (click)="openOrganizationForm()">
-            + Create Organization
-          </button>
-        </div>
-
-        <section class="panel organization-panel">
-
-          <div class="organization-list-header">
-            <div>
-              <h2>Your organizations</h2>
-              <p>
-                Organizations associated with your account.
-              </p>
-            </div>
-
-            <span class="organization-count">
-              {{ organizations.length }}
-              {{ organizations.length === 1 ? 'organization' : 'organizations' }}
-            </span>
-          </div>
-
-          <div *ngIf="isLoadingOrganizations"
-               class="organization-page-status">
-            <span class="loading-spinner"></span>
-            Loading your organizations...
-          </div>
-
-          <div *ngIf="!isLoadingOrganizations && organizationsError"
-               class="organization-page-error"
-               role="alert">
-            <p>{{ organizationsError }}</p>
-            <button type="button" class="outline-button"
-                    (click)="retryLoadOrganizations()">
-              Try again
-            </button>
-          </div>
-
-          <div *ngIf="
-            !isLoadingOrganizations &&
-            !organizationsError &&
-            organizations.length === 0
-          " class="empty-state">
-            <div class="empty-icon">▧</div>
-            <h3>No organizations yet</h3>
-            <p>
-              Create an organization to establish your support
-              workspace. You will become its initial administrator.
-            </p>
-
-            <button type="button" class="primary-action"
-                    (click)="openOrganizationForm()">
-              Create Organization
-            </button>
-          </div>
-
-          <div *ngIf="organizations.length > 0"
-               class="organization-card-list">
-
-            <article
-              *ngFor="let organization of organizations; trackBy: trackByOrganization"
-              class="organization-card"
-              [class.organization-card-selected]="isSelectedOrganization(organization)"
-            >
-              <div class="organization-card-main">
-                <div class="organization-summary-avatar">
-                  {{ organizationInitial(organization) }}
-                </div>
-
-                <div class="organization-card-details">
-                  <div class="organization-card-title-row">
-                    <h3>
-                      {{ organization.name || 'Unnamed organization' }}
-                    </h3>
-
-                    <span *ngIf="isSelectedOrganization(organization)"
-                          class="current-organization-label">
-                      Current workspace
-                    </span>
-                  </div>
-
-                  <p>
-                    {{ organization.description || 'Your support workspace' }}
-                  </p>
-
-                  <div class="organization-card-meta">
-                    <span class="organization-role">
-                      {{ getOrganizationRoleLabel(organization.role) }}
-                    </span>
-
-                    <span *ngIf="organization.slug">
-                      {{ organization.slug }}
-                    </span>
-                  </div>
-                </div>
+                <h2>Current organization</h2>
+                <p>Your selected workspace</p>
               </div>
 
               <button
                 type="button"
-                class="organization-select-button"
-                [disabled]="isSelectedOrganization(organization)"
-                (click)="selectOrganization(organization)"
+                class="text-button"
+                (click)="selectSection('organizations')"
               >
-                {{ isSelectedOrganization(organization)
-                ? 'Selected'
-                : 'Switch workspace' }}
+                View all
               </button>
-            </article>
-          </div>
+            </div>
 
-        </section>
-      </ng-container>
+            <div
+              *ngIf="selectedOrganization"
+              class="current-organization-card"
+            >
+              <div class="organization-avatar large">
+                {{ organizationInitial(selectedOrganization) }}
+              </div>
 
-      <!-- FUTURE FEATURE SCREENS -->
-      <ng-container *ngIf="
-        activeSection !== 'overview' &&
-        activeSection !== 'organizations'
-      ">
+              <div class="current-organization-info">
+                <strong>{{ selectedOrganization.name }}</strong>
+
+                <span>
+                  {{ selectedOrganization.organizationIdentifier }}
+                </span>
+
+                <small>
+                  {{ activeOrganizationRole }}
+                </small>
+              </div>
+            </div>
+          </section>
+
+          <section class="dashboard-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Getting started</h2>
+                <p>Prepare your support workspace</p>
+              </div>
+            </div>
+
+            <div class="setup-steps">
+              <div
+                *ngFor="let step of setupSteps; let i = index"
+                class="setup-step"
+              >
+                <span class="setup-step-number">
+                  {{ i + 1 }}
+                </span>
+
+                <div>
+                  <strong>{{ step.title }}</strong>
+                  <small>{{ step.description }}</small>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </section>
+
+      <!-- ORGANIZATIONS -->
+      <section *ngIf="activeSection === 'organizations'">
+
         <div class="page-heading">
           <div>
-            <div class="eyebrow">HELPDESK / WORKSPACE</div>
-            <h1>{{ sectionTitle }}</h1>
-            <p>{{ sectionDescription }}</p>
+            <span class="eyebrow">WORKSPACE MANAGEMENT</span>
+            <h1>Organizations</h1>
+            <p>
+              View and manage the organizations associated with your account.
+            </p>
           </div>
-          <span class="coming-badge">Planned feature</span>
+
+          <button
+            type="button"
+            class="primary-button"
+            (click)="openOrganizationForm()"
+          >
+            + Create organization
+          </button>
         </div>
 
-        <section class="panel upcoming-panel">
-          <div class="empty-icon">◇</div>
-          <h2>{{ sectionTitle }}</h2>
+        <div
+          *ngIf="isLoadingOrganizations"
+          class="loading-state"
+        >
+          Loading organizations...
+        </div>
+
+        <div
+          *ngIf="organizationsError"
+          class="error-state"
+          role="alert"
+        >
+          <span>{{ organizationsError }}</span>
+
+          <button
+            type="button"
+            (click)="retryLoadOrganizations()"
+          >
+            Retry
+          </button>
+        </div>
+
+        <div
+          *ngIf="!isLoadingOrganizations && hasOrganizations"
+          class="organizations-grid"
+        >
+
+          <article
+            *ngFor="
+              let organization of organizations;
+              trackBy: trackByOrganization
+            "
+            class="organization-card"
+            [class.selected-organization]="
+              isSelectedOrganization(organization)
+            "
+          >
+
+            <div class="organization-card-top">
+              <div class="organization-avatar large">
+                {{ organizationInitial(organization) }}
+              </div>
+
+              <span
+                *ngIf="isSelectedOrganization(organization)"
+                class="selected-label"
+              >
+                Selected
+              </span>
+            </div>
+
+            <h3>{{ organization.name }}</h3>
+
+            <p class="organization-identifier">
+              {{ organization.organizationIdentifier }}
+            </p>
+
+            <p class="organization-description">
+              {{ organization.description || 'No description provided.' }}
+            </p>
+
+            <div class="organization-card-details">
+              <div>
+                <span>Your role</span>
+                <strong>
+                  {{ getOrganizationRoleLabel(organization.role) }}
+                </strong>
+              </div>
+
+              <div *ngIf="organization.admin">
+                <span>Administrator</span>
+                <strong>{{ organization.admin }}</strong>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="organization-select-button"
+              [disabled]="isSelectedOrganization(organization)"
+              (click)="selectOrganization(organization)"
+            >
+              {{
+              isSelectedOrganization(organization)
+              ? 'Currently selected'
+              : 'Switch to organization'
+              }}
+            </button>
+
+          </article>
+
+        </div>
+
+        <div
+          *ngIf="!isLoadingOrganizations && !hasOrganizations"
+          class="empty-state-card"
+        >
+          <div class="empty-state-icon">▧</div>
+
+          <h2>No organizations yet</h2>
+
           <p>
-            This workspace section is prepared for future
-            backend integration. No demo data is being shown.
+            Create an organization to start managing your support workspace.
           </p>
 
-          <button type="button" class="outline-button"
-                  (click)="selectSection('overview')">
-            Return to overview →
-          </button>
-        </section>
-      </ng-container>
-
-    </main>
-  </div>
-
-  <!-- ORGANIZATION CREATION MODAL -->
-  <div *ngIf="isOrganizationFormOpen"
-       class="organization-modal-overlay"
-       (click)="closeOrganizationForm()">
-
-    <section class="organization-modal"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="organization-modal-title"
-             (click)="$event.stopPropagation()">
-
-      <div class="organization-modal-header">
-        <div>
-          <span class="eyebrow">NEW WORKSPACE</span>
-          <h2 id="organization-modal-title">Create organization</h2>
-          <p>Set up a new support workspace for your team.</p>
-        </div>
-
-        <button type="button" class="organization-close"
-                aria-label="Close organization form"
-                [disabled]="isCreatingOrganization"
-                (click)="closeOrganizationForm()">×</button>
-      </div>
-
-      <form [formGroup]="organizationForm"
-            (ngSubmit)="createOrganization()" novalidate>
-
-        <div *ngIf="organizationError"
-             class="organization-error" role="alert">
-          {{ organizationError }}
-        </div>
-
-        <div class="organization-form-grid">
-
-          <div class="organization-field full-width">
-            <label for="org-name">
-              Organization name <span>*</span>
-            </label>
-            <input id="org-name" formControlName="name"
-                   placeholder="e.g. Acme Technologies"
-                   maxlength="120" />
-
-            <small class="field-error"
-                   *ngIf="organizationForm.controls.name.touched &&
-                          organizationForm.controls.name.invalid">
-              Please enter a valid organization name.
-            </small>
-          </div>
-
-          <div class="organization-field full-width">
-            <label for="org-slug">
-              Organization slug <span>*</span>
-            </label>
-            <input id="org-slug" formControlName="slug"
-                   placeholder="e.g. acme-technologies" />
-
-            <small>
-              Lowercase letters, numbers and hyphens only.
-            </small>
-            <small class="field-error"
-                   *ngIf="organizationForm.controls.slug.touched &&
-                          organizationForm.controls.slug.invalid">
-              Please enter a valid slug.
-            </small>
-          </div>
-
-          <div class="organization-field full-width">
-            <label for="org-description">Description</label>
-            <textarea id="org-description"
-                      formControlName="description" rows="3"
-                      placeholder="Tell us about your organization">
-            </textarea>
-          </div>
-
-          <div class="organization-field">
-            <label for="org-email">Contact email</label>
-            <input id="org-email" type="email"
-                   formControlName="contactEmail"
-                   placeholder="support@example.com" />
-
-            <small class="field-error"
-                   *ngIf="organizationForm.controls.contactEmail.touched &&
-                          organizationForm.controls.contactEmail.invalid">
-              Enter a valid email address.
-            </small>
-          </div>
-
-          <div class="organization-field">
-            <label for="org-phone">Contact phone</label>
-            <input id="org-phone" type="tel"
-                   formControlName="contactPhone"
-                   placeholder="+91 9876543210" />
-          </div>
-
-          <div class="organization-field">
-            <label for="org-website">Website URL</label>
-            <input id="org-website" type="url"
-                   formControlName="websiteUrl"
-                   placeholder="https://example.com" />
-          </div>
-
-          <div class="organization-field">
-            <label for="org-logo">Logo URL</label>
-            <input id="org-logo" type="url"
-                   formControlName="logoUrl"
-                   placeholder="https://example.com/logo.png" />
-          </div>
-
-          <div class="organization-field full-width">
-            <label for="org-address">Address</label>
-            <textarea id="org-address"
-                      formControlName="address" rows="2"
-                      placeholder="Organization address">
-            </textarea>
-          </div>
-
-        </div>
-
-        <div class="organization-form-footer">
-          <button type="button" class="organization-cancel"
-                  [disabled]="isCreatingOrganization"
-                  (click)="closeOrganizationForm()">
-            Cancel
-          </button>
-
-          <button type="submit" class="organization-submit"
-                  [disabled]="isCreatingOrganization">
-            {{ isCreatingOrganization
-            ? 'Creating organization...'
-            : 'Create Organization' }}
+          <button
+            type="button"
+            class="primary-button"
+            (click)="openOrganizationForm()"
+          >
+            Create organization
           </button>
         </div>
-      </form>
-    </section>
-  </div>
 
-  <!-- EXISTING PROFILE MODAL -->
-  <div *ngIf="isProfileModalOpen"
-       class="profile-modal-overlay"
-       (click)="closeProfile()">
+      </section>
 
-    <section class="profile-modal"
-             role="dialog" aria-modal="true"
-             aria-labelledby="profile-modal-title"
-             (click)="$event.stopPropagation()">
-
-      <div class="profile-modal-header">
-        <div>
-          <span class="section-label">YOUR ACCOUNT</span>
-          <h2 id="profile-modal-title">View Profile</h2>
-        </div>
-
-        <button type="button" class="profile-close-button"
-                aria-label="Close profile"
-                (click)="closeProfile()">×</button>
-      </div>
-
-      <ng-container *ngIf="isProfileLoading">
-        <p class="profile-status">Loading profile details...</p>
-      </ng-container>
-
-      <ng-container *ngIf="!isProfileLoading && profileError">
-        <div class="profile-error">{{ profileError }}</div>
-        <button type="button" class="profile-retry-button"
-                (click)="viewProfile()">Try Again</button>
-      </ng-container>
-
-      <ng-container *ngIf="
-        !isProfileLoading &&
-        !profileError &&
-        profileDetails
-      ">
-        <div class="profile-modal-content">
-          <div class="profile-modal-avatar">
-            {{ profileInitial }}
-          </div>
-
-          <div *ngFor="let field of profileFields"
-               class="profile-detail-row">
-            <span class="profile-detail-label">
-              {{ field.label }}
-            </span>
-            <strong class="profile-detail-value">
-              {{ field.value }}
-            </strong>
-          </div>
-        </div>
-      </ng-container>
-
-      <!-- PASSWORD & SECURITY -->
-      <div class="password-reset-section">
-        <div class="password-reset-heading">
-          <div class="password-reset-heading-icon">
-            <svg viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="1.7"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="10" width="16" height="11" rx="2"/>
-              <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
-            </svg>
-          </div>
-
+      <!-- TICKETS -->
+      <section *ngIf="activeSection === 'tickets'">
+        <div class="page-heading">
           <div>
-            <h3>Password &amp; security</h3>
+            <span class="eyebrow">SUPPORT OPERATIONS</span>
+            <h1>Tickets</h1>
             <p>
-              Verify your current password before choosing a new one.
+              Create, assign, track and resolve support requests.
             </p>
           </div>
         </div>
 
-        <div *ngIf="resetPasswordSuccess"
-             class="password-reset-success" role="status">
-          <span>{{ resetPasswordSuccess }}</span>
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">▤</div>
+          <h2>Ticket management</h2>
+          <p>
+            Ticket management will be available when the ticket APIs
+            are integrated.
+          </p>
         </div>
+      </section>
+
+      <!-- INBOX -->
+      <section *ngIf="activeSection === 'inbox'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">TEAM COMMUNICATION</span>
+            <h1>Team inbox</h1>
+            <p>
+              Manage customer conversations and internal discussions.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">✉</div>
+          <h2>Your team inbox</h2>
+          <p>
+            Inbox functionality will be connected to the messaging APIs.
+          </p>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section *ngIf="activeSection === 'reports'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">PERFORMANCE INSIGHTS</span>
+            <h1>Reports & analytics</h1>
+            <p>
+              Understand ticket volumes, resolution times and team performance.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">◫</div>
+          <h2>Analytics will appear here</h2>
+          <p>
+            Real analytics will be displayed once ticket and reporting
+            endpoints are integrated.
+          </p>
+        </div>
+      </section>
+
+      <!-- MEMBERS -->
+      <section *ngIf="activeSection === 'members'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">ACCESS MANAGEMENT</span>
+            <h1>Members & roles</h1>
+            <p>
+              Manage organization members, roles and department assignments.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">♙</div>
+          <h2>Member management</h2>
+          <p>
+            Member management will be connected to your organization
+            membership APIs.
+          </p>
+        </div>
+      </section>
+
+      <!-- INVITATIONS -->
+      <section *ngIf="activeSection === 'invitations'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">TEAM ONBOARDING</span>
+            <h1>Invitations</h1>
+            <p>
+              Invite registered users to join your organization.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">✉</div>
+          <h2>Invitation management</h2>
+          <p>
+            Invitation creation and acceptance will be integrated
+            with the invitation APIs.
+          </p>
+        </div>
+      </section>
+
+      <!-- SLA -->
+      <section *ngIf="activeSection === 'sla'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">SERVICE MANAGEMENT</span>
+            <h1>SLA policies</h1>
+            <p>
+              Configure response and resolution targets.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">◷</div>
+          <h2>SLA configuration</h2>
+          <p>
+            SLA configuration will be integrated with the policy APIs.
+          </p>
+        </div>
+      </section>
+
+      <!-- NOTIFICATIONS -->
+      <section *ngIf="activeSection === 'notifications'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">PREFERENCES</span>
+            <h1>Notifications</h1>
+            <p>
+              Manage your organization notification preferences.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">♧</div>
+          <h2>Notification preferences</h2>
+          <p>
+            Notification preferences will be integrated with the
+            notification APIs.
+          </p>
+        </div>
+      </section>
+
+      <!-- AUDIT -->
+      <section *ngIf="activeSection === 'audit'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">SECURITY & COMPLIANCE</span>
+            <h1>Audit history</h1>
+            <p>
+              Review important organization activities.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">☷</div>
+          <h2>Audit history</h2>
+          <p>
+            Organization audit events will be displayed after
+            audit APIs are integrated.
+          </p>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section *ngIf="activeSection === 'settings'">
+        <div class="page-heading">
+          <div>
+            <span class="eyebrow">WORKSPACE CONFIGURATION</span>
+            <h1>Settings</h1>
+            <p>
+              Configure your organization workspace.
+            </p>
+          </div>
+        </div>
+
+        <div class="feature-placeholder">
+          <div class="feature-placeholder-icon">⚙</div>
+          <h2>Organization settings</h2>
+          <p>
+            Organization settings will be integrated with the
+            organization management APIs.
+          </p>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+</div>
+
+
+<!-- ================================================== -->
+<!-- ORGANIZATION CREATION MODAL -->
+<!-- ================================================== -->
+
+<div
+  *ngIf="isOrganizationFormOpen"
+  class="organization-modal-overlay"
+  (click)="closeOrganizationForm()"
+>
+  <section
+    class="organization-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="organization-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+
+    <div class="organization-modal-header">
+      <div>
+        <span class="eyebrow">NEW WORKSPACE</span>
+        <h2 id="organization-modal-title">Create organization</h2>
+        <p>
+          Set up your support workspace and its departments.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="organization-close"
+        aria-label="Close organization form"
+        [disabled]="isCreatingOrganization"
+        (click)="closeOrganizationForm()"
+      >
+        ×
+      </button>
+    </div>
+
+    <form
+      [formGroup]="organizationForm"
+      (ngSubmit)="createOrganization()"
+      novalidate
+    >
+
+      <div
+        *ngIf="organizationError"
+        class="organization-error"
+        role="alert"
+      >
+        {{ organizationError }}
+      </div>
+
+      <div class="organization-form-grid">
+
+        <div class="organization-field full-width">
+          <label for="org-name">
+            Organization name <span>*</span>
+          </label>
+
+          <input
+            id="org-name"
+            formControlName="name"
+            placeholder="e.g. Acme Technologies"
+            maxlength="120"
+          />
+
+          <small
+            class="field-error"
+            *ngIf="
+              organizationForm.controls.name.touched &&
+              organizationForm.controls.name.invalid
+            "
+          >
+            Please enter a valid organization name.
+          </small>
+        </div>
+
+        <div class="organization-field full-width">
+          <label for="org-identifier">
+            Organization identifier <span>*</span>
+          </label>
+
+          <input
+            id="org-identifier"
+            formControlName="organizationIdentifier"
+            placeholder="e.g. acme-technologies"
+            maxlength="50"
+          />
+
+          <small>
+            Use lowercase letters, numbers and hyphens.
+          </small>
+
+          <small
+            class="field-error"
+            *ngIf="
+              organizationForm.controls.organizationIdentifier.touched &&
+              organizationForm.controls.organizationIdentifier.invalid
+            "
+          >
+            Please enter a valid organization identifier.
+          </small>
+        </div>
+
+        <div class="organization-field full-width">
+          <label for="org-description">Description</label>
+
+          <textarea
+            id="org-description"
+            formControlName="description"
+            rows="3"
+            placeholder="Tell us about your organization"
+          ></textarea>
+        </div>
+
+        <div class="organization-field">
+          <label for="org-email">Contact email</label>
+
+          <input
+            id="org-email"
+            type="email"
+            formControlName="contactEmail"
+            placeholder="support@example.com"
+          />
+        </div>
+
+        <div class="organization-field">
+          <label for="org-phone">Contact phone</label>
+
+          <input
+            id="org-phone"
+            type="tel"
+            formControlName="contactPhone"
+            placeholder="+91 9876543210"
+          />
+        </div>
+
+        <div class="organization-field">
+          <label for="org-website">Website URL</label>
+
+          <input
+            id="org-website"
+            type="url"
+            formControlName="websiteUrl"
+            placeholder="https://example.com"
+          />
+        </div>
+
+        <div class="organization-field">
+          <label for="org-logo">Logo URL</label>
+
+          <input
+            id="org-logo"
+            type="url"
+            formControlName="logoUrl"
+            placeholder="https://example.com/logo.png"
+          />
+        </div>
+
+        <div class="organization-field full-width">
+          <label for="org-address">Address</label>
+
+          <textarea
+            id="org-address"
+            formControlName="address"
+            rows="2"
+            placeholder="Organization address"
+          ></textarea>
+        </div>
+
+      </div>
+
+      <!-- DEPARTMENTS -->
+      <section class="department-form-section">
+
+        <div class="department-form-heading">
+          <div>
+            <h3>Departments</h3>
+            <p>
+              Add the departments that will handle support requests
+              within this organization.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="add-department-button"
+            [disabled]="isCreatingOrganization"
+            (click)="addDepartment()"
+          >
+            + Add department
+          </button>
+        </div>
+
+        <div
+          formArrayName="departments"
+          class="department-form-list"
+        >
+
+          <div
+            *ngFor="
+              let department of departments.controls;
+              let i = index
+            "
+            [formGroupName]="i"
+            class="department-form-card"
+          >
+
+            <div class="department-form-card-header">
+              <strong>Department {{ i + 1 }}</strong>
+
+              <button
+                type="button"
+                class="remove-department-button"
+                [disabled]="
+                  isCreatingOrganization ||
+                  departments.length === 1
+                "
+                (click)="removeDepartment(i)"
+              >
+                Remove
+              </button>
+            </div>
+
+            <div class="organization-form-grid">
+
+              <div class="organization-field">
+                <label [for]="'department-name-' + i">
+                  Department name <span>*</span>
+                </label>
+
+                <input
+                  [id]="'department-name-' + i"
+                  formControlName="name"
+                  placeholder="e.g. Development"
+                />
+
+                <small
+                  class="field-error"
+                  *ngIf="
+                    department.get('name')?.touched &&
+                    department.get('name')?.invalid
+                  "
+                >
+                  Department name is required.
+                </small>
+              </div>
+
+              <div class="organization-field">
+                <label [for]="'department-category-' + i">
+                  Category <span>*</span>
+                </label>
+
+                <select
+                  [id]="'department-category-' + i"
+                  formControlName="departmentCategory"
+                >
+                  <option
+                    *ngFor="let category of departmentCategories"
+                    [value]="category.value"
+                  >
+                    {{ category.label }}
+                  </option>
+                </select>
+              </div>
+
+              <div class="organization-field full-width">
+                <label [for]="'department-description-' + i">
+                  Description
+                </label>
+
+                <textarea
+                  [id]="'department-description-' + i"
+                  formControlName="description"
+                  rows="2"
+                  placeholder="Describe the department's responsibilities"
+                ></textarea>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <div class="organization-form-footer">
 
         <button
-          *ngIf="!isPasswordResetOpen"
           type="button"
-          class="password-reset-submit"
-          (click)="startPasswordReset()"
+          class="organization-cancel"
+          [disabled]="isCreatingOrganization"
+          (click)="closeOrganizationForm()"
         >
-          {{ resetPasswordSuccess
-          ? 'Change password again'
-          : 'Change password' }}
+          Cancel
         </button>
 
-        <!-- VERIFY CURRENT PASSWORD -->
-        <form *ngIf="
-          isPasswordResetOpen &&
-          !isCurrentPasswordVerified
-        "
-              class="password-reset-form"
-              [formGroup]="currentPasswordForm"
-              (ngSubmit)="verifyCurrentPassword()"
-              novalidate>
+        <button
+          type="submit"
+          class="organization-submit"
+          [disabled]="isCreatingOrganization"
+        >
+          {{
+          isCreatingOrganization
+          ? 'Creating organization...'
+          : 'Create organization'
+          }}
+        </button>
 
-          <div class="password-reset-field">
-            <label for="currentPassword">Current password</label>
-
-            <div class="password-reset-input-wrap">
-              <input id="currentPassword"
-                     [type]="showCurrentPassword ? 'text' : 'password'"
-                     formControlName="currentPassword"
-                     placeholder="Enter your current password"
-                     autocomplete="current-password"
-                     (input)="currentPasswordError = ''" />
-
-              <button type="button"
-                      class="password-reset-visibility"
-                      (click)="showCurrentPassword = !showCurrentPassword">
-                {{ showCurrentPassword ? 'Hide' : 'Show' }}
-              </button>
-            </div>
-
-            <p class="field-error"
-               *ngIf="
-                 currentPasswordForm.controls.currentPassword.touched &&
-                 currentPasswordForm.controls.currentPassword.hasError('required')
-               ">
-              Current password is required.
-            </p>
-          </div>
-
-          <div *ngIf="currentPasswordError"
-               class="password-reset-error" role="alert">
-            {{ currentPasswordError }}
-          </div>
-
-          <button type="submit" class="password-reset-submit"
-                  [disabled]="isVerifyingCurrentPassword">
-            {{ isVerifyingCurrentPassword
-            ? 'Verifying...'
-            : 'Verify current password' }}
-          </button>
-
-          <button type="button" class="password-reset-cancel"
-                  (click)="closePasswordReset()">
-            Cancel
-          </button>
-        </form>
-
-        <!-- SET NEW PASSWORD -->
-        <form *ngIf="
-          isPasswordResetOpen &&
-          isCurrentPasswordVerified
-        "
-              class="password-reset-form"
-              [formGroup]="resetPasswordForm"
-              (ngSubmit)="resetPassword()"
-              novalidate>
-
-          <div class="password-reset-success" role="status">
-            Current password verified.
-            You can now set a new password.
-          </div>
-
-          <div class="password-reset-field">
-            <label for="newPassword">New password</label>
-
-            <div class="password-reset-input-wrap">
-              <input id="newPassword"
-                     [type]="showNewPassword ? 'text' : 'password'"
-                     formControlName="password"
-                     placeholder="Enter your new password"
-                     autocomplete="new-password"
-                     (input)="resetPasswordError = ''" />
-
-              <button type="button"
-                      class="password-reset-visibility"
-                      (click)="showNewPassword = !showNewPassword">
-                {{ showNewPassword ? 'Hide' : 'Show' }}
-              </button>
-            </div>
-
-            <p class="field-error"
-               *ngIf="
-                 newPasswordControl.touched &&
-                 newPasswordControl.hasError('required')
-               ">
-              New password is required.
-            </p>
-
-            <p class="field-error"
-               *ngIf="
-                 newPasswordControl.touched &&
-                 newPasswordControl.hasError('pattern')
-               ">
-              Please meet all password requirements below.
-            </p>
-
-            <div class="password-reset-requirements">
-              <p class="password-reset-requirements-title">
-                Your password must contain:
-              </p>
-
-              <div [class.requirement-met]="hasPasswordRequirement('length')">
-                <span>✓</span> At least 8 characters
-              </div>
-
-              <div [class.requirement-met]="hasPasswordRequirement('uppercase')">
-                <span>✓</span> At least 2 uppercase letters
-              </div>
-
-              <div [class.requirement-met]="hasPasswordRequirement('lowercase')">
-                <span>✓</span> At least 3 lowercase letters
-              </div>
-
-              <div [class.requirement-met]="hasPasswordRequirement('number')">
-                <span>✓</span> At least 2 numbers
-              </div>
-
-              <div [class.requirement-met]="hasPasswordRequirement('special')">
-                <span>✓</span> At least 1 special character (!@#$&amp;*)
-              </div>
-            </div>
-          </div>
-
-          <div class="password-reset-field">
-            <label for="confirmPassword">
-              Confirm new password
-            </label>
-
-            <div class="password-reset-input-wrap">
-              <input id="confirmPassword"
-                     [type]="showConfirmPassword ? 'text' : 'password'"
-                     formControlName="confirmPassword"
-                     placeholder="Re-enter your new password"
-                     autocomplete="new-password"
-                     (input)="resetPasswordError = ''" />
-
-              <button type="button"
-                      class="password-reset-visibility"
-                      (click)="showConfirmPassword = !showConfirmPassword">
-                {{ showConfirmPassword ? 'Hide' : 'Show' }}
-              </button>
-            </div>
-
-            <p class="field-error"
-               *ngIf="
-                 confirmPasswordControl.touched &&
-                 confirmPasswordControl.hasError('required')
-               ">
-              Please confirm your new password.
-            </p>
-
-            <p class="field-error"
-               *ngIf="
-                 confirmPasswordControl.touched &&
-                 confirmPasswordControl.value &&
-                 !passwordsMatch
-               ">
-              Passwords do not match.
-            </p>
-
-            <p class="field-success"
-               *ngIf="
-                 confirmPasswordControl.touched &&
-                 passwordsMatch
-               ">
-              Passwords match.
-            </p>
-          </div>
-
-          <div *ngIf="resetPasswordError"
-               class="password-reset-error" role="alert">
-            {{ resetPasswordError }}
-          </div>
-
-          <button type="submit" class="password-reset-submit"
-                  [disabled]="isResettingPassword">
-            {{ isResettingPassword
-            ? 'Updating password...'
-            : 'Update password' }}
-          </button>
-
-          <p class="password-reset-note">
-            Your new password is validated before being submitted.
-          </p>
-
-          <button type="button" class="password-reset-cancel"
-                  (click)="closePasswordReset()">
-            Cancel
-          </button>
-        </form>
       </div>
-    </section>
-  </div>
 
+    </form>
+  </section>
+</div>
+
+
+<!-- ================================================== -->
+<!-- PROFILE MODAL -->
+<!-- ================================================== -->
+
+<div
+  *ngIf="isProfileModalOpen"
+  class="profile-modal-overlay"
+  (click)="closeProfile()"
+>
+  <section
+    class="profile-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="profile-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+
+    <div class="profile-modal-header">
+      <div>
+        <span class="eyebrow">ACCOUNT</span>
+        <h2 id="profile-modal-title">My profile</h2>
+        <p>View your account information.</p>
+      </div>
+
+      <button
+        type="button"
+        class="modal-close-button"
+        aria-label="Close profile"
+        (click)="closeProfile()"
+      >
+        ×
+      </button>
+    </div>
+
+    <div
+      *ngIf="isProfileLoading"
+      class="loading-state"
+    >
+      Loading profile...
+    </div>
+
+    <div
+      *ngIf="profileError"
+      class="error-state"
+      role="alert"
+    >
+      {{ profileError }}
+    </div>
+
+    <div
+      *ngIf="!isProfileLoading && profileDetails"
+      class="profile-content"
+    >
+
+      <div class="profile-summary">
+        <div class="profile-large-avatar">
+          {{ profileInitial }}
+        </div>
+
+        <div>
+          <h3>{{ userName }}</h3>
+          <p>{{ userEmail }}</p>
+        </div>
+      </div>
+
+      <div class="profile-details-list">
+        <div
+          *ngFor="let field of profileFields"
+          class="profile-detail-row"
+        >
+          <span>{{ field.label }}</span>
+          <strong>{{ field.value }}</strong>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="profile-modal-footer">
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="startPasswordReset()"
+      >
+        Change password
+      </button>
+
+      <button
+        type="button"
+        class="primary-button"
+        (click)="closeProfile()"
+      >
+        Close
+      </button>
+    </div>
+
+  </section>
+</div>
+
+
+<!-- ================================================== -->
+<!-- PASSWORD RESET MODAL -->
+<!-- ================================================== -->
+
+<div
+  *ngIf="isPasswordResetOpen"
+  class="password-modal-overlay"
+  (click)="closePasswordReset()"
+>
+  <section
+    class="password-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="password-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+
+    <div class="password-modal-header">
+      <div>
+        <span class="eyebrow">ACCOUNT SECURITY</span>
+        <h2 id="password-modal-title">Change password</h2>
+        <p>
+          Verify your current password before setting a new one.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="modal-close-button"
+        aria-label="Close password form"
+        (click)="closePasswordReset()"
+      >
+        ×
+      </button>
+    </div>
+
+    <!-- CURRENT PASSWORD VERIFICATION -->
+    <form
+      *ngIf="!isCurrentPasswordVerified"
+      [formGroup]="currentPasswordForm"
+      (ngSubmit)="verifyCurrentPassword()"
+      novalidate
+    >
+
+      <div class="password-field">
+        <label for="current-password">
+          Current password
+        </label>
+
+        <div class="password-input-wrapper">
+          <input
+            id="current-password"
+            [type]="showCurrentPassword ? 'text' : 'password'"
+            formControlName="currentPassword"
+            placeholder="Enter your current password"
+          />
+
+          <button
+            type="button"
+            (click)="showCurrentPassword = !showCurrentPassword"
+          >
+            {{ showCurrentPassword ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+
+        <small
+          class="field-error"
+          *ngIf="
+            currentPasswordForm.controls.currentPassword.touched &&
+            currentPasswordForm.controls.currentPassword.invalid
+          "
+        >
+          Current password is required.
+        </small>
+      </div>
+
+      <div
+        *ngIf="currentPasswordError"
+        class="password-error"
+        role="alert"
+      >
+        {{ currentPasswordError }}
+      </div>
+
+      <div class="password-modal-footer">
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="closePasswordReset()"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          class="primary-button"
+          [disabled]="isVerifyingCurrentPassword"
+        >
+          {{
+          isVerifyingCurrentPassword
+          ? 'Verifying...'
+          : 'Verify password'
+          }}
+        </button>
+      </div>
+
+    </form>
+
+    <!-- NEW PASSWORD FORM -->
+    <form
+      *ngIf="isCurrentPasswordVerified"
+      [formGroup]="resetPasswordForm"
+      (ngSubmit)="resetPassword()"
+      novalidate
+    >
+
+      <div class="password-field">
+        <label for="new-password">New password</label>
+
+        <div class="password-input-wrapper">
+          <input
+            id="new-password"
+            [type]="showNewPassword ? 'text' : 'password'"
+            formControlName="password"
+            placeholder="Enter your new password"
+          />
+
+          <button
+            type="button"
+            (click)="showNewPassword = !showNewPassword"
+          >
+            {{ showNewPassword ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+
+        <small
+          class="field-error"
+          *ngIf="
+            newPasswordControl.touched &&
+            newPasswordControl.hasError('required')
+          "
+        >
+          New password is required.
+        </small>
+
+        <small
+          class="field-error"
+          *ngIf="
+            newPasswordControl.touched &&
+            newPasswordControl.hasError('pattern')
+          "
+        >
+          Your password does not meet the required criteria.
+        </small>
+      </div>
+
+      <div class="password-requirements">
+        <strong>Password requirements</strong>
+
+        <ul>
+          <li [class.requirement-met]="hasPasswordRequirement('length')">
+            At least 8 characters
+          </li>
+
+          <li [class.requirement-met]="hasPasswordRequirement('uppercase')">
+            At least 2 uppercase letters
+          </li>
+
+          <li [class.requirement-met]="hasPasswordRequirement('lowercase')">
+            At least 3 lowercase letters
+          </li>
+
+          <li [class.requirement-met]="hasPasswordRequirement('number')">
+            At least 2 numbers
+          </li>
+
+          <li [class.requirement-met]="hasPasswordRequirement('special')">
+            At least 1 special character (!@#$&*)
+          </li>
+        </ul>
+      </div>
+
+      <div class="password-field">
+        <label for="confirm-password">
+          Confirm new password
+        </label>
+
+        <div class="password-input-wrapper">
+          <input
+            id="confirm-password"
+            [type]="showConfirmPassword ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            placeholder="Confirm your new password"
+          />
+
+          <button
+            type="button"
+            (click)="showConfirmPassword = !showConfirmPassword"
+          >
+            {{ showConfirmPassword ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+
+        <small
+          class="field-error"
+          *ngIf="
+            confirmPasswordControl.touched &&
+            confirmPasswordControl.hasError('required')
+          "
+        >
+          Please confirm your new password.
+        </small>
+
+        <small
+          class="field-error"
+          *ngIf="
+            confirmPasswordControl.touched &&
+            confirmPasswordControl.value &&
+            !passwordsMatch
+          "
+        >
+          Passwords do not match.
+        </small>
+      </div>
+
+      <div
+        *ngIf="resetPasswordError"
+        class="password-error"
+        role="alert"
+      >
+        {{ resetPasswordError }}
+      </div>
+
+      <div
+        *ngIf="resetPasswordSuccess"
+        class="password-success"
+        role="status"
+      >
+        {{ resetPasswordSuccess }}
+      </div>
+
+      <div class="password-modal-footer">
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="closePasswordReset()"
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          class="primary-button"
+          [disabled]="isResettingPassword"
+        >
+          {{
+          isResettingPassword
+          ? 'Updating...'
+          : 'Update password'
+          }}
+        </button>
+      </div>
+nd
+    </form>
+
+  </section>
 </div>

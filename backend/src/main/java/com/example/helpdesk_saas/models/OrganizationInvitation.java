@@ -5,13 +5,15 @@ import com.example.helpdesk_saas.enums.InvitationStatus;
 import com.example.helpdesk_saas.enums.AdminActionType;
 import com.example.helpdesk_saas.enums.OrganizationRole;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.Instant;
 
 @Entity
 @Table(name = "organization_invitations")
-@Data
+@Getter
+@Setter
 public class OrganizationInvitation extends Basemodel {
 
     private String inviteCode;
@@ -25,7 +27,7 @@ public class OrganizationInvitation extends Basemodel {
     @JoinColumn(name = "invited_by", nullable = false)
     private User invitedBy;
 
-    @Column(nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "invited_user", nullable = false)
     private User invitedUser;
 

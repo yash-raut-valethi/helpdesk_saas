@@ -1,9 +1,6 @@
 package com.example.helpdesk_saas.models;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.ManyToMany;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -25,5 +22,8 @@ public class User extends Basemodel{
 
     @OneToMany(mappedBy = "member")
     private List<OrganizationMembership> memberships = new ArrayList<>();
+
+    @Column(name = "is_deleted", nullable = false)
+    private boolean isDeleted = false;
 
 }

@@ -1,29 +1,35 @@
-export interface OrganizationRequest {
+export type OrganizationRole = 'ADMIN' | 'AGENT' | 'CUSTOMER';
+
+export type DepartmentCategory = 'TECHNICAL' | 'OPERATIONS' | 'TRANSACTIONS' | 'OTHER';
+
+export interface DepartmentRequest {
   name: string;
   description: string;
-  slug: string;
+  departmentCategory: DepartmentCategory;
+}
+
+export interface OrganizationRequest {
+  name: string;
+  organizationIdentifier: string;
+  description: string;
+  contactEmail: string;
+  contactPhone: string;
+  websiteUrl: string;
+  logoUrl: string;
+  address: string;
+  departments: DepartmentRequest[];
+}
+
+export interface OrganizationResponse {
+  name: string;
+  organizationIdentifier: string;
+  description: string;
   contactEmail: string;
   contactPhone: string;
   websiteUrl: string;
   logoUrl: string;
   address: string;
   creatorEmail: string;
-}
-
-export interface OrganizationResponse {
-  id?: string | number;
-  name?: string;
-  description?: string;
-  slug?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  websiteUrl?: string;
-  logoUrl?: string;
-  address?: string;
-
-  // Membership role of the authenticated user in this organization.
-  // Expected values: ADMIN, AGENT, CUSTOMER.
-  role?: string;
-
-  [key: string]: unknown;
+  admin: string;
+  role: OrganizationRole;
 }

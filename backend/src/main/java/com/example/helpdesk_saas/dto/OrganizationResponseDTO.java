@@ -28,6 +28,8 @@ public class OrganizationResponseDTO {
 
     private String creatorEmail;
 
-    private String admin;
+    private String admin; // todo actually there are list of admins possible for an org, future implementation will either include list of all admins along with other org agents as org members in clean way Or show only the admin that invited the user
+
+    private String role;
 
 }

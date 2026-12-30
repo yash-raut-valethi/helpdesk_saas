@@ -19,7 +19,7 @@ export class OrganizationService {
   }
 
   getOrganizations(): Observable<OrganizationResponse[]> {
-    return this.http.get<OrganizationResponse[]>(`${this.API_URL}/fetch/organizations`, {
+    return this.http.get<OrganizationResponse[]>(`${this.API_URL}/fetch/all`, {
       withCredentials: true,
     });
   }

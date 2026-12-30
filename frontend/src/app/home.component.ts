@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
@@ -10,7 +10,11 @@ import { ProfileService, ProfileResponse } from './services/profile.service';
 import { ToastService } from './services/toast.service';
 import { OrganizationService } from './services/organization.service';
 
-import { OrganizationRequest, OrganizationResponse } from './models/organization.model';
+import {
+  OrganizationRequest,
+  OrganizationResponse,
+  DepartmentCategory,
+} from './models/organization.model';
 
 interface ProfileField {
   label: string;
@@ -37,13 +41,13 @@ export class HomeComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly organizationService = inject(OrganizationService);
 
-  private readonly selectedOrganizationStorageKey = 'helpdesk.selectedOrganizationId';
+  private readonly router = inject(Router);
+  private readonly profileService = inject(ProfileService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
-  constructor(
-    private readonly router: Router,
-    private readonly profileService: ProfileService,
-    private readonly cdr: ChangeDetectorRef,
-  ) {}
+  private readonly selectedOrganizationStorageKey = 'helpdesk.selectedOrganizationIdentifier';
+
+  private readonly legacyOrganizationStorageKey = 'helpdesk.selectedOrganizationId';
 
   // --------------------------------------------------
   // DASHBOARD
@@ -70,7 +74,7 @@ export class HomeComponent implements OnInit {
       id: 'tickets',
       label: 'Tickets',
       icon: '▤',
-      description: 'Create, search, assign and resolve tickets.',
+      description: 'Create, search, assign and resolve support tickets.',
     },
     {
       id: 'inbox',
@@ -177,6 +181,16 @@ export class HomeComponent implements OnInit {
     },
   ];
 
+  readonly departmentCategories: {
+    value: DepartmentCategory;
+    label: string;
+  }[] = [
+    { value: 'TECHNICAL', label: 'Technical' },
+    { value: 'OPERATIONS', label: 'Operations' },
+    { value: 'TRANSACTIONS', label: 'Transactions' },
+    { value: 'OTHER', label: 'Other' },
+  ];
+
   get selectedNavigation(): NavigationItem | undefined {
     return [...this.generalNavigation, ...this.managementNavigation].find(
       (item) => item.id === this.activeSection,
@@ -209,6 +223,12 @@ export class HomeComponent implements OnInit {
   // ORGANIZATION LIST AND SELECTION
   // --------------------------------------------------
 
+  ngOnInit(): void {
+    this.loadUser();
+    this.loadAuthenticatedUser();
+    this.loadOrganizations();
+  }
+
   loadOrganizations(preferredOrganization?: OrganizationResponse): void {
     if (this.isLoadingOrganizations) {
       return;
@@ -227,13 +247,8 @@ export class HomeComponent implements OnInit {
       )
       .subscribe({
         next: (response: OrganizationResponse[]) => {
-          const fetchedOrganizations = Array.isArray(response) ? response : [];
+          this.organizations = Array.isArray(response) ? [...response] : [];
 
-          this.organizations = [...fetchedOrganizations];
-
-          // A successfully created organization is an API response,
-          // so it can be retained if the subsequent list request
-          // does not yet include it.
           if (
             preferredOrganization &&
             !this.organizations.some((organization) =>
@@ -250,8 +265,6 @@ export class HomeComponent implements OnInit {
         error: (error: HttpErrorResponse) => {
           this.organizationsError = this.getOrganizationErrorMessage(error);
 
-          // Keep the successful create response available if the
-          // follow-up listing request fails.
           if (preferredOrganization) {
             this.organizations = [preferredOrganization];
             this.selectOrganization(preferredOrganization, false);
@@ -274,11 +287,16 @@ export class HomeComponent implements OnInit {
       }
     }
 
-    const storedOrganizationId = localStorage.getItem(this.selectedOrganizationStorageKey);
+    let storedIdentifier = localStorage.getItem(this.selectedOrganizationStorageKey);
 
-    if (storedOrganizationId) {
+    // Migrate the previous selection key if one exists.
+    if (!storedIdentifier) {
+      storedIdentifier = localStorage.getItem(this.legacyOrganizationStorageKey);
+    }
+
+    if (storedIdentifier) {
       const storedOrganization = this.organizations.find(
-        (organization) => String(organization.id ?? '') === storedOrganizationId,
+        (organization) => organization.organizationIdentifier === storedIdentifier,
       );
 
       if (storedOrganization) {
@@ -296,14 +314,19 @@ export class HomeComponent implements OnInit {
     this.activeOrganization = null;
 
     localStorage.removeItem(this.selectedOrganizationStorageKey);
+    localStorage.removeItem(this.legacyOrganizationStorageKey);
   }
 
   selectOrganization(organization: OrganizationResponse, closeSidebar = true): void {
     this.selectedOrganization = organization;
     this.activeOrganization = organization.name?.trim() || 'Organization';
 
-    if (organization.id !== undefined && organization.id !== null) {
-      localStorage.setItem(this.selectedOrganizationStorageKey, String(organization.id));
+    const identifier = organization.organizationIdentifier;
+
+    if (identifier) {
+      localStorage.setItem(this.selectedOrganizationStorageKey, identifier);
+
+      localStorage.removeItem(this.legacyOrganizationStorageKey);
     } else {
       localStorage.removeItem(this.selectedOrganizationStorageKey);
     }
@@ -324,20 +347,11 @@ export class HomeComponent implements OnInit {
   }
 
   private isSameOrganization(first: OrganizationResponse, second: OrganizationResponse): boolean {
-    if (
-      first.id !== undefined &&
-      first.id !== null &&
-      second.id !== undefined &&
-      second.id !== null
-    ) {
-      return String(first.id) === String(second.id);
-    }
-
-    if (first.slug && second.slug) {
-      return first.slug === second.slug;
-    }
-
-    return first.name === second.name;
+    return (
+      !!first.organizationIdentifier &&
+      !!second.organizationIdentifier &&
+      first.organizationIdentifier === second.organizationIdentifier
+    );
   }
 
   organizationInitial(organization: OrganizationResponse): string {
@@ -362,7 +376,7 @@ export class HomeComponent implements OnInit {
   }
 
   trackByOrganization(index: number, organization: OrganizationResponse): string | number {
-    return organization.id ?? organization.slug ?? organization.name ?? index;
+    return organization.organizationIdentifier || index;
   }
 
   retryLoadOrganizations(): void {
@@ -386,12 +400,6 @@ export class HomeComponent implements OnInit {
 
   isLoggingOut = false;
   logoutError = '';
-
-  ngOnInit(): void {
-    this.loadUser();
-    this.loadAuthenticatedUser();
-    this.loadOrganizations();
-  }
 
   loadUser(): void {
     const storedUser = localStorage.getItem('user');
@@ -434,13 +442,11 @@ export class HomeComponent implements OnInit {
         }
 
         this.userInitial = this.userName.charAt(0).toUpperCase();
-
         this.cdr.detectChanges();
       },
       error: () => {
-        // The dashboard remains accessible.
-        // Existing authentication interceptor handles
-        // session-related failures.
+        // Keep the dashboard available.
+        // The authentication interceptor handles session failures.
       },
     });
   }
@@ -466,8 +472,8 @@ export class HomeComponent implements OnInit {
         const profile = response as Record<string, unknown>;
 
         this.userName = String(profile['name'] || profile['email'] || 'User');
-        this.userEmail = String(profile['email'] || '');
 
+        this.userEmail = String(profile['email'] || '');
         this.userInitial = this.userName.charAt(0).toUpperCase();
 
         this.cdr.detectChanges();
@@ -524,25 +530,39 @@ export class HomeComponent implements OnInit {
 
   isOrganizationFormOpen = false;
   isCreatingOrganization = false;
-
   organizationError = '';
 
   createdOrganization: OrganizationResponse | null = null;
 
   organizationForm = this.fb.nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
-    description: [''],
-    slug: ['', [Validators.required, Validators.pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)]],
+    organizationIdentifier: [
+      '',
+      [
+        Validators.required,
+        Validators.maxLength(50),
+        Validators.pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      ],
+    ],
+    description: ['', Validators.maxLength(1000)],
     contactEmail: ['', Validators.email],
     contactPhone: [''],
     websiteUrl: [''],
     logoUrl: [''],
     address: [''],
+    departments: this.fb.array([]),
   });
+
+  get departments(): FormArray {
+    return this.organizationForm.controls.departments;
+  }
 
   openOrganizationForm(): void {
     this.organizationError = '';
     this.organizationForm.reset();
+
+    this.departments.clear();
+    this.addDepartment();
 
     this.isOrganizationFormOpen = true;
     this.isSidebarOpen = false;
@@ -556,7 +576,27 @@ export class HomeComponent implements OnInit {
 
     this.isOrganizationFormOpen = false;
     this.organizationError = '';
+
     this.organizationForm.reset();
+    this.departments.clear();
+  }
+
+  addDepartment(): void {
+    this.departments.push(
+      this.fb.nonNullable.group({
+        name: ['', [Validators.required, Validators.maxLength(100)]],
+        description: ['', [Validators.maxLength(500)]],
+        departmentCategory: ['OTHER' as DepartmentCategory, Validators.required],
+      }),
+    );
+  }
+
+  removeDepartment(index: number): void {
+    if (this.departments.length <= 1) {
+      return;
+    }
+
+    this.departments.removeAt(index);
   }
 
   createOrganization(): void {
@@ -571,30 +611,32 @@ export class HomeComponent implements OnInit {
       return;
     }
 
-    const creatorEmail = this.userEmail.trim();
-
-    if (!creatorEmail) {
-      this.organizationError =
-        'Unable to determine your account email. Please reload your profile and try again.';
-      return;
-    }
-
     const values = this.organizationForm.getRawValue();
+
+    const departmentValues = values.departments as {
+      name: string;
+      description: string;
+      departmentCategory: DepartmentCategory;
+    }[];
 
     const request: OrganizationRequest = {
       name: values.name.trim(),
+      organizationIdentifier: values.organizationIdentifier.trim().toLowerCase(),
       description: values.description.trim(),
-      slug: values.slug.trim().toLowerCase(),
       contactEmail: values.contactEmail.trim(),
       contactPhone: values.contactPhone.trim(),
       websiteUrl: values.websiteUrl.trim(),
       logoUrl: values.logoUrl.trim(),
       address: values.address.trim(),
-      creatorEmail,
+      departments: departmentValues.map((department) => ({
+        name: department.name.trim(),
+        description: department.description.trim(),
+        departmentCategory: department.departmentCategory,
+      })),
     };
 
-    if (!request.name || !request.slug) {
-      this.organizationError = 'Organization name and slug are required.';
+      if (!request.name || !request.organizationIdentifier) {
+      this.organizationError = 'Organization name and identifier are required.';
       return;
     }
 
@@ -614,6 +656,7 @@ export class HomeComponent implements OnInit {
 
           this.isOrganizationFormOpen = false;
           this.organizationForm.reset();
+          this.departments.clear();
 
           this.activeSection = 'overview';
 
@@ -622,10 +665,7 @@ export class HomeComponent implements OnInit {
             `${response.name || request.name} is ready for setup.`,
           );
 
-          // Refresh the actual organization list and select
-          // the organization returned by the create API.
           this.loadOrganizations(response);
-
           this.cdr.detectChanges();
         },
 
@@ -664,8 +704,8 @@ export class HomeComponent implements OnInit {
       return body;
     }
 
-    if (body && typeof body === 'object' && typeof body.message === 'string') {
-      return body.message;
+    if (body && typeof body === 'object') {
+      return body.message || body.detail || 'Unable to complete the organization request.';
     }
 
     return 'Unable to complete the organization request. Please check your details.';
@@ -788,6 +828,7 @@ export class HomeComponent implements OnInit {
 
           this.cdr.detectChanges();
         },
+
         error: (error: HttpErrorResponse) => {
           this.currentPasswordError = this.getBackendErrorMessage(
             error,
@@ -875,6 +916,7 @@ export class HomeComponent implements OnInit {
 
           this.cdr.detectChanges();
         },
+
         error: (error: HttpErrorResponse) => {
           this.resetPasswordError = this.getBackendErrorMessage(
             error,
@@ -919,6 +961,7 @@ export class HomeComponent implements OnInit {
             );
           });
         },
+
         error: (error: HttpErrorResponse) => {
           console.error('Backend logout request failed:', error);
 
@@ -940,6 +983,7 @@ export class HomeComponent implements OnInit {
     localStorage.removeItem('isLoggedIn');
     localStorage.removeItem('user');
     localStorage.removeItem(this.selectedOrganizationStorageKey);
+    localStorage.removeItem(this.legacyOrganizationStorageKey);
 
     this.userName = 'User';
     this.userEmail = '';
