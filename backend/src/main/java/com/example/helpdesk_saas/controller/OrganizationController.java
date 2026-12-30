@@ -2,9 +2,7 @@ package com.example.helpdesk_saas.controller;
 
 
 import com.example.helpdesk_saas.dto.*;
-import com.example.helpdesk_saas.models.OrganizationMembership;
 import com.example.helpdesk_saas.service.OrganizationService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,24 +90,25 @@ public class OrganizationController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         InviteResponseDTO responseDTO= organizationService.inviteAgentToOrganization(adminFinalAccessToken, requestDTO.getEmail().trim(), requestDTO.getDepartment().trim());
-
+        return ResponseEntity.ok(responseDTO);
 
     }
 
     @PostMapping("/block/member")
-    public ResponseEntity<MemberResponseDTO> blockAgentFromOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+    public ResponseEntity<InviteResponseDTO> blockAgentFromOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
         if(adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()){
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        return null;//todo: Complete API
     }
 
     @PostMapping("/assign/admin")
-    public ResponseEntity<MemberResponseDTO> assignNewAdminForOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
+    public ResponseEntity<InviteResponseDTO> assignNewAdminForOrganization(@Valid @RequestBody MemberRequestDTO requestDTO, @CookieValue(name = "adminFinalAccessToken", required = false) String adminFinalAccessToken){
         if(adminFinalAccessToken == null || adminFinalAccessToken.isEmpty()){
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         InviteResponseDTO responseDTO = organizationService.inviteNewAdminToOrganization(adminFinalAccessToken, requestDTO.getEmail());
-    }
+        return ResponseEntity.ok(responseDTO);}
 
 
 

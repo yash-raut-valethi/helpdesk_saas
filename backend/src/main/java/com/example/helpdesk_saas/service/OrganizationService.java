@@ -204,6 +204,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         if(!Objects.equals(redisTemplate.opsForValue().get(currentUser.getEmail()), otp)){
             throw new InvalidCredentialsException("OTP does not match");
         }
+        redisTemplate.delete(currentUser.getEmail());
         AdminCriticalActionFinalResponseDTO responseDTO = new AdminCriticalActionFinalResponseDTO();
         responseDTO.setMessage("OTP Verified!");
         responseDTO.setFinalAdminAccessToken(generateFinalAdminAccessToken(currentUser.getEmail(), adminInitialAccessToken));
@@ -274,6 +275,8 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
         organizationInvitationRepository.save(newAgentInvitation);
         return EntityDTOMapper.toInviteResponseDTO(newAgentInvitation);
 
+
+
     }
 
 
@@ -316,7 +319,7 @@ public AdminCriticalActionResponseDTO verifyAdmin(String currentUserEmail, Strin
                         new OrganizationMemberNotFound(
                                 "Email account is not a staff agent of the organization."));
 
-        newAdminCurrentMembership.setDeleted(true);
+//        newAdminCurrentMembership.setDeleted(true); //todo do this after invitation is accepted
 
         organizationMembershipRepository.save(newAdminCurrentMembership);
 
