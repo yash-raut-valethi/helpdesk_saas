@@ -1,21 +1,42 @@
-package com.example.helpdesk_saas.models;
 
+package com.example.helpdesk_saas.models;
 
 import com.example.helpdesk_saas.enums.MembershipStatus;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Data
-public class Organization extends Basemodel{
+@Table(
+        name = "organizations",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_organization_identifier",
+                        columnNames = "organization_identifier"
+                )
+        }
+)
+@Getter
+@Setter
+@ToString(onlyExplicitlyIncluded = true)
+public class Organization extends Basemodel {
 
-    @Column(nullable=false, length= 100)
+    @ToString.Include
+    @Column(nullable = false, length = 100)
     private String name;
-    @Column(nullable = false, length = 50)
+
+    @ToString.Include
+    @Column(
+            name = "organization_identifier",
+            nullable = false,
+            length = 50,
+            unique = true
+    )
     private String organizationIdentifier;
 
     @Column(length = 1000)
@@ -43,20 +64,29 @@ public class Organization extends Basemodel{
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-            name = "organization_admins",
-            joinColumns = @JoinColumn(name = "organization_id"),
-            inverseJoinColumns = @JoinColumn(name = "user_id")
+    @OneToMany(
+            mappedBy = "organization",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
     )
-    private List<User> admins = new ArrayList<>();
+    private List<OrganizationInvitation> invitations =
+            new ArrayList<>();
 
     @OneToMany(
             mappedBy = "organization",
             cascade = CascadeType.ALL,
             orphanRemoval = true
     )
-    private List<OrganizationInvitation> invitations = new ArrayList<>();
+    private List<OrganizationDepartment> departments =
+            new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "organization",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<OrganizationMembership> memberships =
+            new ArrayList<>();
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -64,30 +94,40 @@ public class Organization extends Basemodel{
     @Column(nullable = false)
     private Instant updatedAt;
 
-    @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL,
-            orphanRemoval = true)
-    List<OrganizationDepartment> departments;
-
-    @OneToMany(mappedBy = "organization", cascade = CascadeType.ALL,
-            orphanRemoval = true)
-    private List<OrganizationMembership> memberships = new ArrayList<>();
-
-
-    @Column(name= "is_deleted", nullable=false)
+    @Column(name = "is_deleted", nullable = false)
     private boolean isDeleted = false;
-
 
     @PrePersist
     protected void onCreate() {
+
         Instant now = Instant.now();
+
         createdAt = now;
         updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
+
         updatedAt = Instant.now();
     }
 
-}
+    // Maintain bidirectional membership relationship.
+    public void addMembership(OrganizationMembership membership) {
 
+        memberships.add(membership);
+        membership.setOrganization(this);
+    }
+
+    public void addDepartment(OrganizationDepartment department) {
+
+        departments.add(department);
+        department.setOrganization(this);
+    }
+
+    public void addInvitation(OrganizationInvitation invitation) {
+
+        invitations.add(invitation);
+        invitation.setOrganization(this);
+    }
+}
