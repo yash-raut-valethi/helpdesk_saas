@@ -12,15 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(
-        name = "organizations",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_organization_identifier",
-                        columnNames = "organization_identifier"
-                )
-        }
-)
+@Table(name = "organization")
 @Getter
 @Setter
 @ToString(onlyExplicitlyIncluded = true)
@@ -31,12 +23,7 @@ public class Organization extends Basemodel {
     private String name;
 
     @ToString.Include
-    @Column(
-            name = "organization_identifier",
-            nullable = false,
-            length = 50,
-            unique = true
-    )
+    @Column(nullable = false, length = 50, unique = true)
     private String organizationIdentifier;
 
     @Column(length = 1000)
@@ -63,6 +50,15 @@ public class Organization extends Basemodel {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
+
+    // Retained for compatibility with existing services.
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "organization_admins",
+            joinColumns = @JoinColumn(name = "organization_id"),
+            inverseJoinColumns = @JoinColumn(name = "user_id")
+    )
+    private List<User> admins = new ArrayList<>();
 
     @OneToMany(
             mappedBy = "organization",
@@ -99,35 +95,13 @@ public class Organization extends Basemodel {
 
     @PrePersist
     protected void onCreate() {
-
         Instant now = Instant.now();
-
         createdAt = now;
         updatedAt = now;
     }
 
     @PreUpdate
     protected void onUpdate() {
-
         updatedAt = Instant.now();
-    }
-
-    // Maintain bidirectional membership relationship.
-    public void addMembership(OrganizationMembership membership) {
-
-        memberships.add(membership);
-        membership.setOrganization(this);
-    }
-
-    public void addDepartment(OrganizationDepartment department) {
-
-        departments.add(department);
-        department.setOrganization(this);
-    }
-
-    public void addInvitation(OrganizationInvitation invitation) {
-
-        invitations.add(invitation);
-        invitation.setOrganization(this);
     }
 }

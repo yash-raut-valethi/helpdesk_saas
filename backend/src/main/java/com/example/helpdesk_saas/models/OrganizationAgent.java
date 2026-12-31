@@ -7,7 +7,6 @@ import lombok.Setter;
 @Entity
 @Getter
 @Setter
-
 @DiscriminatorValue("ORGANIZATION_AGENT")
 public class OrganizationAgent extends User {
 
